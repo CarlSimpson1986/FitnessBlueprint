@@ -540,6 +540,13 @@ Carl gives the go-ahead — target end of this week / weekend):
   protection is Pro-only in Supabase, so the set/change password forms
   check HaveIBeenPwned in the browser (k-anonymity, 5-char hash prefix;
   fails open) and require 10+ characters. Carl: set Supabase min length 10.
+  2026-11-29: Supabase "Password requirements" had been set to
+  lower+upper+digits+symbols, which refused the app's generated
+  passwords (Create account, Stripe webhook, Reset password all failed).
+  Fixed: src/lib/temp-password.ts always includes every character type.
+  Decision: relax the dashboard setting to "No required characters" —
+  length 10 + HIBP check is the protection (NIST 800-63B); the
+  set-password forms don't check character types.
 - **21-day starter → Brevo (2026-10-24):** a paid 21-day starter checkout
   adds the buyer (first/last name) to the Brevo list in
   BREVO_STARTER_21D_LIST_ID; Guy's automation triggers on "added to

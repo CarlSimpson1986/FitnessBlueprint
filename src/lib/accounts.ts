@@ -1,6 +1,7 @@
 import "server-only";
 import { escapeHtml } from "@/lib/html";
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { generateTempPassword } from "@/lib/temp-password";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { publicEnv } from "@/lib/env";
@@ -48,7 +49,7 @@ export async function createAccountWithWelcome(
   welcomeLine?: string
 ): Promise<CreatedAccount> {
   const admin = createAdminClient();
-  const password = randomBytes(9).toString("base64url");
+  const password = generateTempPassword();
   const welcomeToken = randomBytes(32).toString("base64url");
 
   const { data, error: createError } = await admin.auth.admin.createUser({

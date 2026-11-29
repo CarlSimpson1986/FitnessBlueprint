@@ -1,6 +1,6 @@
 "use server";
 
-import { randomBytes } from "crypto";
+import { generateTempPassword } from "@/lib/temp-password";
 import { requireOwner } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { activateMembership, createAccountWithWelcome, escapeHtml } from "@/lib/accounts";
@@ -70,7 +70,7 @@ export async function resetMemberPassword(memberId: string): Promise<ResetPasswo
   const { user: owner } = await requireOwner();
 
   const admin = createAdminClient();
-  const password = randomBytes(9).toString("base64url");
+  const password = generateTempPassword();
 
   const { error } = await admin.auth.admin.updateUserById(memberId, {
     password,

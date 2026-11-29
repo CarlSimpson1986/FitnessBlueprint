@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes } from "crypto";
+import { generateTempPassword } from "@/lib/temp-password";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { TEST_ACCOUNTS, type TestAccountKind } from "@/lib/test-accounts";
 
@@ -25,7 +25,7 @@ export async function ensureInternalAccount(
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: input.email,
-    password: randomBytes(24).toString("base64url"),
+    password: generateTempPassword(32),
     email_confirm: true,
     app_metadata: input.appMetadata,
   });
