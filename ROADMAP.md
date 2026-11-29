@@ -544,9 +544,9 @@ Carl gives the go-ahead — target end of this week / weekend):
   lower+upper+digits+symbols, which refused the app's generated
   passwords (Create account, Stripe webhook, Reset password all failed).
   Fixed: src/lib/temp-password.ts always includes every character type.
-  Decision: relax the dashboard setting to "No required characters" —
-  length 10 + HIBP check is the protection (NIST 800-63B); the
-  set-password forms don't check character types.
+  Decision: keep Supabase's recommended requirements on. The set-password
+  forms show a live checklist (src/components/PasswordRules.tsx, rules in
+  src/lib/pwned-password.ts) and the welcome / reset emails state the rule.
 - **21-day starter → Brevo (2026-10-24):** a paid 21-day starter checkout
   adds the buyer (first/last name) to the Brevo list in
   BREVO_STARTER_21D_LIST_ID; Guy's automation triggers on "added to

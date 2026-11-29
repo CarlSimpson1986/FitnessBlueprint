@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@/lib/pwned-password";
+import { PasswordRules } from "@/components/PasswordRules";
 
 export function SetPasswordForm() {
   const [password, setPassword] = useState("");
@@ -17,7 +18,7 @@ export function SetPasswordForm() {
     setSuccess(false);
 
     startTransition(async () => {
-      // Length, match, and the leaked-password check (src/lib/pwned-password.ts).
+      // Supabase's password requirements, match, and the leaked-password check (src/lib/pwned-password.ts).
       const problem = await newPasswordProblem(password, confirmPassword);
       if (problem) {
         setError(problem);
@@ -57,6 +58,7 @@ export function SetPasswordForm() {
           onChange={(event) => setPassword(event.target.value)}
           className="w-full bg-blueprint-raised border border-blueprint-line rounded-lg px-4 py-3 text-blueprint-ink focus:outline-none focus:border-blueprint-accent"
         />
+        <PasswordRules password={password} />
       </div>
       <div>
         <label

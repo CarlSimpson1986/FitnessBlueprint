@@ -7,6 +7,7 @@ import { activateMembership, createAccountWithWelcome, escapeHtml } from "@/lib/
 import { sendEmail } from "@/lib/email";
 import { COACH_AREAS, type CoachArea } from "@/lib/coach-permissions";
 import { userFacingError } from "@/lib/user-facing-error";
+import { PASSWORD_RULE_SUMMARY } from "@/lib/pwned-password";
 
 // Deliberately no revalidatePath() in these — they're called directly
 // from a client startTransition (not a <form action>), and pairing that
@@ -107,7 +108,7 @@ function passwordResetNoticeHtml(fullName: string) {
   return `
 <div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px 16px;color:#111">
   <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#2e9bf0;font-weight:700;margin:0 0 20px">Fitness Blueprint</p>
-  <p style="font-size:16px;line-height:1.5">Hi ${firstName}, your Fitness Blueprint password was just reset by the gym, and you've been signed out. The gym will give you a temporary password to sign in with; you'll then choose your own.</p>
+  <p style="font-size:16px;line-height:1.5">Hi ${firstName}, your Fitness Blueprint password was just reset by the gym, and you've been signed out. The gym will give you a temporary password to sign in with; you'll then choose your own, which needs ${escapeHtml(PASSWORD_RULE_SUMMARY)}.</p>
   <p style="font-size:16px;line-height:1.5">If you didn't ask for this, please tell the gym straight away.</p>
 </div>`.trim();
 }

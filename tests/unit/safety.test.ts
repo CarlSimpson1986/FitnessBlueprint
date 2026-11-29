@@ -54,14 +54,15 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-test("new passwords: length and match are checked before any network call", async () => {
+test("new passwords: Supabase's character rules and match are checked before any network call", async () => {
   globalThis.fetch = () => assert.fail("should not reach HaveIBeenPwned");
-  assert.equal(await newPasswordProblem("short", "short"), "Password must be at least 10 characters.");
-  assert.equal(await newPasswordProblem("longenough1", "longenough2"), "Passwords don't match.");
+  assert.match((await newPasswordProblem("short", "short")) ?? "", /needs at least 10 characters/);
+  assert.match((await newPasswordProblem("longenough1", "longenough1")) ?? "", /capital letter/);
+  assert.equal(await newPasswordProblem("Longenough1!", "Longenough2!"), "Passwords don't match.");
 });
 
 test("the breach check sends only a 5-character hash prefix", async () => {
-  const password = "correct horse battery";
+  const password = "Correct horse battery 1!";
   const hash = createHash("sha1").update(password).digest("hex").toUpperCase();
   const urls: string[] = [];
   globalThis.fetch = (async (url: string) => {
@@ -77,7 +78,7 @@ test("the breach check fails open when HaveIBeenPwned is down", async () => {
   globalThis.fetch = (async () => {
     throw new Error("offline");
   }) as typeof fetch;
-  assert.equal(await newPasswordProblem("perfectly fine password", "perfectly fine password"), null);
+  assert.equal(await newPasswordProblem("Perfectly fine password 1!", "Perfectly fine password 1!"), null);
 });
 
 const squat: ExerciseInput = {
