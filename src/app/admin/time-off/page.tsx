@@ -29,6 +29,8 @@ export default async function TimeOffPage() {
         .select("id, coach_id, session_date, start_time, template_id")
         .eq("status", "scheduled")
         .gte("session_date", todayKey)
+        // Up to the last day anyone's off — recurring classes run up to 52 weeks ahead.
+        .lte("session_date", timeOff.reduce((last, t) => (t.ends_on > last ? t.ends_on : last), todayKey))
         .in("coach_id", [...new Set(timeOff.map((t) => t.coach_id))])
         .order("session_date")
         .order("start_time")

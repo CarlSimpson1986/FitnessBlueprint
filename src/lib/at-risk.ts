@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { isInternalAddress } from "@/lib/email";
+import { BOOKING_WINDOW_DAYS } from "@/lib/booking-window";
 
 type Supabase = SupabaseClient<Database>;
 
@@ -61,12 +62,16 @@ export async function computeAtRisk(supabase: Supabase) {
   );
   const memberIds = activeMembers.map((m) => m.id);
 
-  // Who's been in or is booked: bookings on sessions from two weeks ago
-  // onwards. That's a bounded set, unlike every booking ever made.
+  // Who's been in or is booked: bookings on sessions from two weeks ago up
+  // to the end of the booking window (nothing later can be booked —
+  // book_session(), 0059). Without the end date, recurring classes up to
+  // 52 weeks ahead filled the 1000-row cap and recent classes could drop
+  // out, flagging members who'd trained as "slipping away" (2026-12-05).
   const { data: recentSessions } = await supabase
     .from("sessions")
     .select("id, session_date")
-    .gte("session_date", twoWeeksAgoKey);
+    .gte("session_date", twoWeeksAgoKey)
+    .lte("session_date", ukDateKey(new Date(now.getTime() + (BOOKING_WINDOW_DAYS + 1) * DAY_MS)));
   const sessionDate = new Map((recentSessions ?? []).map((s) => [s.id, s.session_date]));
 
   const [recentBookings, checkins, metrics] = await Promise.all([

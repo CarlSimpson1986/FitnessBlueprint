@@ -12,27 +12,33 @@ export function BookingButton({
   isFull,
   weekFull = false,
   startsAt,
+  showBooked = false,
 }: {
   sessionId: string;
   bookingId: string | null;
   isFull: boolean;
   /** The member's plan allowance for that week is already used up. */
   weekFull?: boolean;
-  /** Session start (epoch ms, ukSessionStart) — inside 3 hours a cancel is confirmed first. */
+  /** Session start (epoch ms, ukSessionStart) — inside 3 hours the cancel warning says it still counts. */
   startsAt?: number;
+  /** Show a "Booked" tick beside Cancel — for the Schedule list, where booked and unbooked classes sit together. */
+  showBooked?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [askingHealth, setAskingHealth] = useState(false);
   // Spec: "cancellation rules and any consequences are shown before
-  // confirming a cancellation". Inside 3 hours the class still counts
-  // towards their week (0059), so they're told before it goes through.
-  const [confirmingLateCancel, setConfirmingLateCancel] = useState(false);
+  // confirming a cancellation". Every cancel is confirmed (members found
+  // the old one-tap Cancel unclear, 2026-12); inside 3 hours the class
+  // still counts towards their week (0059), so the warning says so.
+  // null = not asking; otherwise whether it's inside 3 hours, worked out on press.
+  const [confirmingCancel, setConfirmingCancel] = useState<null | { late: boolean }>(null);
+  const isLateCancel = confirmingCancel?.late ?? false;
 
   function handlePress() {
-    if (bookingId && startsAt !== undefined && Date.now() >= startsAt - LATE_CANCEL_MS) {
-      setConfirmingLateCancel(true);
+    if (bookingId) {
+      setConfirmingCancel({ late: startsAt !== undefined && Date.now() >= startsAt - LATE_CANCEL_MS });
       return;
     }
     handleClick();
@@ -90,28 +96,39 @@ export function BookingButton({
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={handlePress}
-        disabled={isPending || confirmingLateCancel}
-        className={
-          bookingId
-            ? "text-xs font-medium text-blueprint-muted border border-blueprint-line rounded-lg px-3 py-2 hover:border-red-400 hover:text-red-400 disabled:opacity-50 transition"
-            : "text-xs font-medium text-black bg-blueprint-accent rounded-lg px-3 py-2 hover:opacity-90 disabled:opacity-50 transition"
-        }
-      >
-        {isPending ? "…" : bookingId ? "Cancel" : "Book"}
-      </button>
-      {confirmingLateCancel && (
+      <div className="flex items-center gap-2">
+        {bookingId && showBooked && (
+          <span className="text-xs font-medium text-blueprint-accent whitespace-nowrap">✓ Booked</span>
+        )}
+        <button
+          type="button"
+          onClick={handlePress}
+          disabled={isPending || confirmingCancel !== null}
+          className={
+            bookingId
+              ? "text-xs font-medium text-red-400 border border-red-400/60 rounded-lg px-3 py-2 whitespace-nowrap hover:bg-red-400/10 disabled:opacity-50 transition"
+              : "text-xs font-medium text-black bg-blueprint-accent rounded-lg px-3 py-2 hover:opacity-90 disabled:opacity-50 transition"
+          }
+        >
+          {isPending ? "…" : bookingId ? "Cancel booking" : "Book"}
+        </button>
+      </div>
+      {confirmingCancel && (
         <div className="max-w-[16rem] text-right space-y-1.5">
           <p className="text-xs text-blueprint-muted">
-            It&apos;s less than 3 hours to go, so this still counts as one of your classes this week (a drop-in
-            isn&apos;t refunded). If something came up, tell your coach: they can excuse it.
+            {isLateCancel ? (
+              <>
+                It&apos;s less than 3 hours to go, so this still counts as one of your classes this week (a
+                drop-in isn&apos;t refunded). If something came up, tell your coach: they can excuse it.
+              </>
+            ) : (
+              <>Cancel this booking? Your place goes to the next person.</>
+            )}
           </p>
           <div className="flex justify-end gap-3">
             <button
               type="button"
-              onClick={() => setConfirmingLateCancel(false)}
+              onClick={() => setConfirmingCancel(null)}
               className="text-xs text-blueprint-muted hover:text-blueprint-ink"
             >
               Keep my place
@@ -119,12 +136,12 @@ export function BookingButton({
             <button
               type="button"
               onClick={() => {
-                setConfirmingLateCancel(false);
+                setConfirmingCancel(null);
                 handleClick();
               }}
               className="text-xs text-red-400 hover:underline"
             >
-              Cancel anyway
+              {isLateCancel ? "Cancel anyway" : "Yes, cancel"}
             </button>
           </div>
         </div>

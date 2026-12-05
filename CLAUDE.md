@@ -79,6 +79,14 @@ to main, etc). The rest depend on you reading this file.
   `src/lib/user-facing-error.ts`, never `error.message` — raw Postgres
   messages leak table and policy names (security audit 2026-10-24). Our
   own `raise exception` messages and Auth errors still come through.
+- **Every `sessions` query by date needs an end date, not just a start.**
+  Recurring classes run up to 52 weeks ahead, so "from today onwards"
+  hits Supabase's 1000-row cap (rows silently dropped), and feeding
+  those ids into `.in(...)` makes the URL too long and the query fails
+  with `data: null` and no visible error. Member pages stop at the
+  booking window (`lastBookableDate()`, `src/lib/booking-window.ts`) —
+  nothing later can be booked. This broke Bookings and at-risk alerts
+  from mid-October to 2026-12-05 without anyone noticing.
 - Every new Supabase table needs a one-line `comment on table` if its
   purpose isn't obvious from the name — see existing migrations for the
   pattern.

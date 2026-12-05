@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { markTedTourSeen } from "@/app/(member)/ted-tour-actions";
 
-/** `target` matches a `data-tour` attribute (the bottom-nav tabs set one per href). */
+/** `target` matches a `data-tour` attribute (the bottom-nav tabs set one per href; Home's Ted card sets "/coach-ted"). */
 type Step = { title: string; body: string; target?: string };
 
 // A new member's first week, in order (Carl, 2026-10-05): the old tour
@@ -110,8 +110,11 @@ export function TedWalkaround() {
   }
 
   // With a target, the card sits just above it (the nav is at the bottom)
-  // with a caret pointing at the highlighted tab; without one it's centred.
+  // with a caret pointing at the highlighted tab; a target in the top half
+  // of the screen (Ted's card on Home) gets the card below it instead.
+  // Without a target it's centred.
   const caretLeft = rect ? rect.left + rect.width / 2 : null;
+  const cardBelow = rect ? rect.top + rect.height / 2 < rect.viewportHeight / 2 : false;
 
   return (
     <div className="fixed inset-0 z-50">
@@ -143,7 +146,13 @@ export function TedWalkaround() {
           "absolute left-0 right-0 flex justify-center px-5 transition-all duration-300 " +
           (rect ? "" : "top-1/2 -translate-y-1/2")
         }
-        style={rect ? { bottom: rect.viewportHeight - rect.top + 14 } : undefined}
+        style={
+          rect
+            ? cardBelow
+              ? { top: rect.top + rect.height + 14 }
+              : { bottom: rect.viewportHeight - rect.top + 14 }
+            : undefined
+        }
       >
         <div className="relative max-w-sm w-full bg-blueprint-raised border border-blueprint-line rounded-xl p-6 shadow-2xl">
           <div className="flex items-center gap-3 mb-4">
@@ -203,8 +212,11 @@ export function TedWalkaround() {
 
       {caretLeft !== null && rect && (
         <div
-          className="absolute h-3 w-3 rotate-45 bg-blueprint-raised border-r border-b border-blueprint-line transition-all duration-300"
-          style={{ left: caretLeft - 6, top: rect.top - 14 - 7 }}
+          className={
+            "absolute h-3 w-3 rotate-45 bg-blueprint-raised border-blueprint-line transition-all duration-300 " +
+            (cardBelow ? "border-l border-t" : "border-r border-b")
+          }
+          style={{ left: caretLeft - 6, top: cardBelow ? rect.top + rect.height + 14 - 5 : rect.top - 14 - 7 }}
         />
       )}
     </div>

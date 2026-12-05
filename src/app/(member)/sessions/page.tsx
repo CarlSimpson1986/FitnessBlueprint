@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { formatSessionDate, formatSessionTime, toLocalDateKey } from "@/lib/format";
 import { ReadinessCheckin } from "../ReadinessCheckin";
 import { BookingButton } from "./BookingButton";
@@ -14,6 +13,10 @@ export default async function SessionsPage() {
   const { supabase, user, profile } = await requireProfile();
 
   const today = new Date().toISOString().slice(0, 10);
+  // Last date worth loading: the booking window, plus a day (see the sessions query).
+  const loadUntilDate = new Date(`${lastBookableDate(today)}T00:00:00Z`);
+  loadUntilDate.setUTCDate(loadUntilDate.getUTCDate() + 1);
+  const loadUntil = loadUntilDate.toISOString().slice(0, 10);
 
   const [
     { data: sessions },
@@ -23,11 +26,21 @@ export default async function SessionsPage() {
     { data: allPlans },
     { data: creditLedgerRows },
   ] = await Promise.all([
+    // Only up to the end of the booking window. With recurring classes
+    // (up to 52 weeks ahead) "every future class" hit the 1000-row cap, and
+    // the .in("session_id", sessionIds) lookups below grew past the URL
+    // limit and failed silently: booked classes still said "Book" and My
+    // bookings was empty (tester report, fixed 2026-12-05). Nothing
+    // further out can hold a booking — book_session() refuses past the
+    // window (0059), and waitlists / guest invites only cover bookable
+    // classes. The +1 day covers UTC-vs-UK dates around midnight; the
+    // Schedule filter below trims to the exact UK window.
     supabase
       .from("sessions")
       .select("*")
       .eq("status", "scheduled")
       .gte("session_date", today)
+      .lte("session_date", loadUntil)
       .order("session_date")
       .order("start_time"),
     supabase.from("session_templates").select("id, name"),
@@ -323,7 +336,7 @@ export default async function SessionsPage() {
                       />
                     ) : bookingId ? (
                       <div className="flex flex-col items-end">
-                        <BookingButton sessionId={session.id} bookingId={bookingId} isFull={isFull} startsAt={ukSessionStart(session.session_date, session.start_time)} />
+                        <BookingButton sessionId={session.id} bookingId={bookingId} isFull={isFull} startsAt={ukSessionStart(session.session_date, session.start_time)} showBooked />
                         <GuestInvitePanel
                           sessionId={session.id}
                           invite={guestInvite}
@@ -362,7 +375,6 @@ export default async function SessionsPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-start justify-between mb-1">
           <p className="fb-eyebrow">Fitness Blueprint</p>
-          <HomeLink />
         </div>
         <h1 className="text-2xl font-semibold text-blueprint-ink mb-2">Bookings</h1>
 

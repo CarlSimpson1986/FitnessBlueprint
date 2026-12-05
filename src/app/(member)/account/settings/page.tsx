@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { SetPasswordForm } from "../SetPasswordForm";
 import { CalendarFeedCard } from "./CalendarFeedCard";
 import { HealthSettingsCard } from "./HealthSettingsCard";
@@ -18,7 +17,6 @@ export default async function AccountSettingsPage() {
           <Link href="/account" className="text-xs text-blueprint-muted hover:text-blueprint-accent">
             ← Profile
           </Link>
-          <HomeLink />
         </div>
         <h1 className="text-2xl font-semibold text-blueprint-ink mt-2 mb-2">Account settings</h1>
         <p className="text-xs text-blueprint-muted mb-6">{profile.email}</p>

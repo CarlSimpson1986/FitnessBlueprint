@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { signOut } from "./actions";
 import { replayTedTour } from "../ted-tour-actions";
 
@@ -30,7 +29,6 @@ export default async function AccountPage() {
       <div className="max-w-md mx-auto">
         <div className="flex items-start justify-between mb-6">
           <p className="fb-eyebrow">Fitness Blueprint</p>
-          <HomeLink />
         </div>
 
         <div className="flex items-center gap-3 mb-6">

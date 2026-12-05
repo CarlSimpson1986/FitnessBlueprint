@@ -1,5 +1,4 @@
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { toLocalDateKey } from "@/lib/format";
 import {
   computeHabitStreakGrid,
@@ -140,7 +139,6 @@ export default async function ProgressPage() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-start justify-between mb-1">
           <p className="fb-eyebrow">Fitness Blueprint</p>
-          <HomeLink />
         </div>
         <h1 className="text-2xl font-semibold text-blueprint-ink mb-6">Progress</h1>
 

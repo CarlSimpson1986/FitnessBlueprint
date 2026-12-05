@@ -202,6 +202,23 @@ export default async function HomePage() {
         <p className="fb-eyebrow mb-1">Fitness Blueprint</p>
         <h1 className="text-2xl font-semibold text-blueprint-ink mb-6">Hey {firstName}</h1>
 
+        {/* Ted's way in now that Home has his old bottom-nav spot (Guy, 2026-12).
+            data-tour keeps the walk-around's "Ask me anything" step pointing here. */}
+        <Link href="/coach-ted" data-tour="/coach-ted" className="fb-card mb-4 flex items-center gap-3">
+          <Image
+            src="/coach-ted.png"
+            alt=""
+            width={44}
+            height={44}
+            className="rounded-full object-cover shrink-0"
+          />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-blueprint-ink font-medium">Ask Coach Ted</p>
+            <p className="text-xs text-blueprint-muted mt-0.5">Training, food, sleep, recovery — or how the app works.</p>
+          </div>
+          <span className="text-xs text-blueprint-accent whitespace-nowrap">Chat →</span>
+        </Link>
+
         {showOnboarding && (
           <div className="fb-card-accent mb-4">
             <p className="fb-eyebrow mb-2">Get set up</p>

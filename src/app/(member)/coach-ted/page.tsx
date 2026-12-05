@@ -1,5 +1,4 @@
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { TedChat } from "./TedChat";
 import { HealthLocked } from "@/components/HealthLocked";
 import { hasActiveMembership, NO_MEMBERSHIP_MESSAGE } from "@/lib/coach-ted/access";
@@ -28,7 +27,6 @@ export default async function CoachTedPage() {
     <main className="min-h-screen px-5 py-8">
       <div className="flex items-start justify-between mb-1">
         <p className="fb-eyebrow">Fitness Blueprint</p>
-        <HomeLink />
       </div>
       <h1 className="text-2xl font-semibold text-blueprint-ink mb-6">Coach Ted</h1>
       {!isMember ? (

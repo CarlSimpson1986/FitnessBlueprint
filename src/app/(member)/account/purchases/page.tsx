@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 
 const REASON_LABEL: Record<string, string> = {
   monthly_reset: "Monthly reset",
@@ -46,7 +45,6 @@ export default async function PurchasesPage() {
           <Link href="/account" className="text-xs text-blueprint-muted hover:text-blueprint-accent">
             ← Profile
           </Link>
-          <HomeLink />
         </div>
         <h1 className="text-2xl font-semibold text-blueprint-ink mt-2 mb-2">Purchases &amp; credits</h1>
         <p className="text-xs text-blueprint-muted mb-6">

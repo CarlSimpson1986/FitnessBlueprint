@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
-import { HomeLink } from "@/components/HomeLink";
 import { CONTACT_EMAIL, FAQ } from "@/lib/faq";
 
 /** Help & FAQs for members (src/lib/faq.ts — Coach Ted answers from the same text). */
@@ -14,7 +13,6 @@ export default async function HelpPage() {
           <Link href="/account" className="text-xs text-blueprint-muted hover:text-blueprint-accent">
             ← Profile
           </Link>
-          <HomeLink />
         </div>
         <h1 className="text-2xl font-semibold text-blueprint-ink mt-2 mb-2">Help &amp; FAQs</h1>
         <p className="text-sm text-blueprint-muted mb-8">
