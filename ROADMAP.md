@@ -25,9 +25,11 @@ spec lives in the shared Google Doc; this is status, not spec.
   else; email on the 1st to active non-programme members; staff Check-ins
   page has Weekly | Monthly; at-risk uses the monthly rule for them.
   Test Member has a December check-in (test data).
-- **Ask Guy:** the 14 "slipping away" are all "never attended": 7 are
-  21-day starters, 6 are the "TEST" invitees. Are classes being booked in
-  the app and attendance marked on Today?
+- **At-risk "never attended" 14: answered (Carl, 2026-12-05)** — beta
+  testers (real people, "TEST" in their name; not test accounts — never
+  move them to .invalid) and 21-day starters who haven't been marked in.
+  Not checking in is fine while they're using bookings and sessions.
+  Nothing wrong with the at-risk logic; no change needed.
 - **Leaderboard (0070, run 2026-12-05):** opt-in per class ("Put me on
   today's leaderboard"), from the workout page and the finish screen. One
   board per day across classes: AMRAP / for-time parts, plus heaviest set
