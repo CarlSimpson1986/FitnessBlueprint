@@ -10,6 +10,7 @@ import { EventsList, type EventItem } from "./EventsList";
 import { ReadinessCheckin } from "./ReadinessCheckin";
 import { TedWalkaround } from "@/components/TedWalkaround";
 import { openCheckinWeek } from "@/lib/weekly-checkin";
+import { checkinCadence, openCheckinMonth } from "@/lib/monthly-checkin";
 
 const FEEDBACK_LOOKBACK_DAYS = 14;
 
@@ -174,17 +175,27 @@ export default async function HomePage() {
       .maybeSingle(),
   ]);
 
-  // Sunday–Wednesday: Ted prompts this week's check-in until it's done.
-  const checkinWeek = openCheckinWeek();
-  const { data: thisWeeksCheckin } = checkinWeek
+  // Ted prompts the open check-in until it's done: weekly (Sunday–Wednesday)
+  // on a 6-week / 21-day programme, monthly (1st–7th) for everyone else.
+  const cadence = await checkinCadence(supabase, user.id);
+  const checkinWeek = cadence === "weekly" ? openCheckinWeek() : null;
+  const checkinMonth = cadence === "monthly" ? openCheckinMonth() : null;
+  const { data: openCheckinDone } = checkinWeek
     ? await supabase
         .from("weekly_checkins")
         .select("id")
         .eq("member_id", user.id)
         .eq("week_of", checkinWeek)
         .maybeSingle()
-    : { data: null };
-  const weeklyCheckinOpen = checkinWeek !== null && !thisWeeksCheckin;
+    : checkinMonth
+      ? await supabase
+          .from("monthly_checkins")
+          .select("id")
+          .eq("member_id", user.id)
+          .eq("month_of", checkinMonth)
+          .maybeSingle()
+      : { data: null };
+  const checkinOpen = (checkinWeek !== null || checkinMonth !== null) && !openCheckinDone;
 
   // 0043: health prompts only for members who've said yes; the
   // measurements step only if they track body measurements.
@@ -259,7 +270,7 @@ export default async function HomePage() {
           </div>
         )}
 
-        {healthOn && weeklyCheckinOpen && (
+        {healthOn && checkinOpen && (
           <Link href="/check-in" className="fb-card-accent mb-4 flex items-center gap-3">
             <Image
               src="/coach-ted.png"
@@ -269,8 +280,12 @@ export default async function HomePage() {
               className="rounded-full object-cover shrink-0"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-sm text-blueprint-ink font-medium">Your weekly check-in&apos;s ready</p>
-              <p className="text-xs text-blueprint-muted mt-0.5">One minute with Ted — how was your week?</p>
+              <p className="text-sm text-blueprint-ink font-medium">
+                Your {checkinMonth ? "monthly" : "weekly"} check-in&apos;s ready
+              </p>
+              <p className="text-xs text-blueprint-muted mt-0.5">
+                {checkinMonth ? "One tap with Ted — how's this month going?" : "One minute with Ted — how was your week?"}
+              </p>
             </div>
             <span className="text-xs text-blueprint-accent whitespace-nowrap">Check in →</span>
           </Link>

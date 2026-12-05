@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { requireCoachArea } from "@/lib/coach-permissions";
 import { latestCheckinWeek, shiftWeek } from "@/lib/weekly-checkin";
+import { programmeMemberIds } from "@/lib/monthly-checkin";
+import { MonthlyCheckins } from "./MonthlyCheckins";
+import { CheckinViewSwitch } from "./CheckinViewSwitch";
 
 function Rating({ label, value }: { label: string; value: number }) {
   return (
@@ -11,14 +14,21 @@ function Rating({ label, value }: { label: string; value: number }) {
 }
 
 /**
- * Members' Sunday check-ins for a week (weekly_checkins, 0028). Read-only
- * for coaches and the owner alike — "coaches and owner read all weekly
- * checkins" is the policy that lets this list everyone's; only members
- * write them.
+ * Members' check-ins: weekly (weekly_checkins, 0028) for members on a
+ * 6-week / 21-day programme, monthly (monthly_checkins, 0069) for everyone
+ * else — ?view=monthly. Read-only for coaches and the owner alike;
+ * "weekly_checkins: read" / "monthly_checkins: read" let staff with the
+ * Check-ins switch see members who've said yes to health info. Only
+ * members write them.
  */
-export default async function CheckinsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+export default async function CheckinsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string; view?: string; month?: string }>;
+}) {
   const { supabase } = await requireCoachArea("checkins");
-  const { week } = await searchParams;
+  const { week, view, month } = await searchParams;
+  if (view === "monthly") return <MonthlyCheckins supabase={supabase} month={month} />;
   const latest = latestCheckinWeek();
   const weekOf = week && /^\d{4}-\d{2}-\d{2}$/.test(week) && week <= latest ? week : latest;
 
@@ -33,8 +43,10 @@ export default async function CheckinsPage({ searchParams }: { searchParams: Pro
 
   const nameById = new Map((members ?? []).map((m) => [m.id, m.full_name]));
   const doneIds = new Set((checkins ?? []).map((c) => c.member_id));
+  // Only programme members are asked weekly (everyone else monthly), and
   // 0043: members who said no to health info can't check in, so aren't "not yet".
-  const notYet = (members ?? []).filter((m) => !doneIds.has(m.id) && m.health_consent !== false);
+  const weeklyIds = await programmeMemberIds(supabase);
+  const notYet = (members ?? []).filter((m) => weeklyIds.has(m.id) && !doneIds.has(m.id) && m.health_consent !== false);
   // A weight saved before they opted out of body measurements stays hidden.
   const showsWeight = new Set((members ?? []).filter((m) => m.track_body_metrics).map((m) => m.id));
   const label = new Date(`${weekOf}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
@@ -48,7 +60,8 @@ export default async function CheckinsPage({ searchParams }: { searchParams: Pro
         >
           ← Admin
         </Link>
-        <p className="fb-eyebrow mb-1">Weekly check-ins</p>
+        <CheckinViewSwitch active="weekly" />
+        <p className="fb-eyebrow mb-1">Weekly check-ins · 6-week &amp; 21-day</p>
         <div className="flex items-center justify-between gap-3 mb-8">
           <h1 className="text-2xl font-semibold text-blueprint-ink">Week of Sunday {label}</h1>
           <div className="flex gap-2 shrink-0">
@@ -117,7 +130,7 @@ export default async function CheckinsPage({ searchParams }: { searchParams: Pro
 
         <p className="fb-eyebrow mb-3">Not checked in ({notYet.length})</p>
         {notYet.length === 0 ? (
-          <p className="text-sm text-blueprint-muted">Everyone&apos;s checked in.</p>
+          <p className="text-sm text-blueprint-muted">Everyone on a programme has checked in.</p>
         ) : (
           <p className="text-sm text-blueprint-muted leading-relaxed">{notYet.map((m) => m.full_name).join(" · ")}</p>
         )}
@@ -125,3 +138,4 @@ export default async function CheckinsPage({ searchParams }: { searchParams: Pro
     </main>
   );
 }
+

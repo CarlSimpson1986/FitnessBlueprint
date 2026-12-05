@@ -28,6 +28,7 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0045_helpers_not_for_anon.sql` | RLS helper functions (`auth_role`, `is_owner`, `is_coach_or_owner`, `staff_can_view`, consent helpers) no longer executable signed out. The remaining Advisor 0029 warnings (signed-in users can run the booking/waitlist/Ted RPCs and helpers) are by design |
 | `0046_rls_performance.sql` | Performance Advisor fixes, same access: every policy merged to one per table/action (`"<table>: read"` etc., ORing the old ones), `to authenticated`, `(select auth.uid())`. Generated; each policy lists the old ones it replaces |
 | `0047_session_notes.sql` | Coach post-session notes (tags + short text), one per member per session. Written by the owner or the coach taking the session; read like check-ins (Check-ins switch + health consent); members no longer read notes about them |
+| `0069_monthly_checkins.sql` | Monthly check-in for members not on a 6-week / 21-day programme (`monthly_checkins`: mood + 5 optional answers) + RLS like weekly check-ins (own row with health consent; staff read with the Check-ins switch); `monthly_checkin_reminder` email type |
 
 ## Adding a new migration
 

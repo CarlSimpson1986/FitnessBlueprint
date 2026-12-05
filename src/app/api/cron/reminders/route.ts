@@ -10,6 +10,7 @@ import { buildWeeklySummary } from "@/lib/coach-ted/weekly-summary";
 import { buildMondayDigest } from "@/lib/monday-digest";
 import { formatRatingAverages } from "@/lib/session-feedback";
 import { buildMonthlyReport, monthlyReportHtml, monthlyReportSubject, previousMonth } from "@/lib/monthly-progress";
+import { monthLabel, openCheckinMonth, programmeMemberIds } from "@/lib/monthly-checkin";
 
 // The monthly progress email starts with October 2026's (sent 1 Nov) so
 // Guy can see a preview first (Email check card on /admin).
@@ -49,6 +50,18 @@ function checkinEmailHtml(name: string, url: string) {
 </div>`.trim();
 }
 
+function monthlyCheckinEmailHtml(name: string, month: string, url: string) {
+  return `
+<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;color:#111">
+  <p style="font-size:16px">Hey ${name},</p>
+  <p style="font-size:16px">Your ${month} check-in with Ted is open. One tap to say how training's going — or add a few words so your coach knows what's working and what isn't.</p>
+  <p style="margin:28px 0">
+    <a href="${url}" style="background:#2e9bf0;color:#000;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px;display:inline-block">Do my check-in</a>
+  </p>
+  <p style="font-size:13px;color:#666">Fitness Blueprint</p>
+</div>`.trim();
+}
+
 /** Raw text — escape it where it goes into HTML (the digest escapes its own). */
 function firstName(fullName: string) {
   return fullName.split(" ")[0] ?? "there";
@@ -77,7 +90,7 @@ export async function GET(request: Request) {
   const dayOfWeek = now.getDay(); // 0 = Sunday, 1 = Monday
   const todayKey = toLocalDateKey(now);
 
-  const results = { programmesEnded: 0, goalCheckins: 0, sundayReminders: 0, atRiskDigests: 0, weeklySummaries: 0, monthlyReports: 0, failed: 0 };
+  const results = { programmesEnded: 0, goalCheckins: 0, sundayReminders: 0, monthlyCheckinReminders: 0, atRiskDigests: 0, weeklySummaries: 0, monthlyReports: 0, failed: 0 };
 
   // ---------------------------------------------------------------------
   // 0. Finished programmes — a 6-week programme (programme_length_days)
@@ -158,10 +171,14 @@ export async function GET(request: Request) {
   }
 
   // ---------------------------------------------------------------------
-  // 2. Sunday weekly check-in — every member who hasn't done this week's
-  // check-in with Ted (weekly_checkins, 0028) yet. The home page prompts
-  // them too, Sunday–Wednesday; this email is the nudge to open the app.
+  // 2. Check-in reminders. Members on a 6-week / 21-day programme get the
+  // Sunday weekly check-in (weekly_checkins, 0028); everyone else the
+  // monthly one on the 1st (monthly_checkins, 0069) — src/lib/monthly-checkin.ts.
+  // The home page prompts them too; this email is the nudge to open the app.
+  // Runs after step 0, so a programme that ended yesterday counts as monthly.
   // ---------------------------------------------------------------------
+  const onProgramme = dayOfWeek === 0 || now.getDate() === 1 ? await programmeMemberIds(supabase) : new Set<string>();
+
   if (dayOfWeek === 0) {
     const weekOf = toLocalDateKey(now); // the Sunday this check-in is for
     const checkinUrl = `${publicEnv.NEXT_PUBLIC_SITE_URL}/check-in`;
@@ -173,7 +190,7 @@ export async function GET(request: Request) {
     const doneMemberIds = new Set((doneRows ?? []).map((r) => r.member_id));
 
     for (const member of members ?? []) {
-      if (doneMemberIds.has(member.id) || !member.email || isInternalAddress(member.email)) continue;
+      if (!onProgramme.has(member.id) || doneMemberIds.has(member.id) || !member.email || isInternalAddress(member.email)) continue;
 
       const outcome = await sendOnce(
         supabase,
@@ -185,6 +202,38 @@ export async function GET(request: Request) {
         }
       );
       if (outcome === "sent") results.sundayReminders++;
+      if (outcome === "failed") results.failed++;
+    }
+  }
+
+  const checkinMonth = now.getDate() === 1 ? openCheckinMonth() : null;
+  if (checkinMonth) {
+    const checkinUrl = `${publicEnv.NEXT_PUBLIC_SITE_URL}/check-in`;
+    const month = monthLabel(checkinMonth).split(" ")[0]!;
+    const [{ data: members }, { data: doneRows }, { data: activeRows }] = await Promise.all([
+      // Not members who said no to health info (0043) — they can't check in.
+      supabase.from("profiles").select("id, email, full_name").eq("role", "member").or("health_consent.is.null,health_consent.eq.true"),
+      supabase.from("monthly_checkins").select("member_id").eq("month_of", checkinMonth),
+      // Only people still on a plan — not everyone who ever had an account.
+      supabase.from("member_memberships").select("member_id").eq("status", "active"),
+    ]);
+    const doneMemberIds = new Set((doneRows ?? []).map((r) => r.member_id));
+    const activeIds = new Set((activeRows ?? []).map((r) => r.member_id));
+
+    for (const member of members ?? []) {
+      if (!activeIds.has(member.id) || onProgramme.has(member.id) || doneMemberIds.has(member.id)) continue;
+      if (!member.email || isInternalAddress(member.email)) continue;
+
+      const outcome = await sendOnce(
+        supabase,
+        { recipient_id: member.id, email_type: "monthly_checkin_reminder", reference_key: checkinMonth },
+        {
+          to: member.email,
+          subject: `Your ${month} check-in with Ted`,
+          html: monthlyCheckinEmailHtml(escapeHtml(firstName(member.full_name)), month, checkinUrl),
+        }
+      );
+      if (outcome === "sent") results.monthlyCheckinReminders++;
       if (outcome === "failed") results.failed++;
     }
   }

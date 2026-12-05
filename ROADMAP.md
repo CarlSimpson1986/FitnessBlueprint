@@ -4,7 +4,35 @@ Living record of what's built, what's known-broken, and what's next.
 Update this file as work lands — don't let it drift. Full product
 spec lives in the shared Google Doc; this is status, not spec.
 
-## Pick up here next session (as of 2026-10-04)
+## Pick up here next session (as of 2026-12-05)
+
+**2026-12-05 (Carl + Claude):**
+- **Ted was down** (Anthropic key in Vercel deleted/invalid: every answer
+  was "lost my train of thought"). New key in Vercel, redeployed, tested.
+  PUBMED_API_KEY added (5 papers per research question, tested). Brevo
+  21-day list ID = 9 (BREVO_STARTER_21D_LIST_ID). How long Ted was down:
+  not checked yet — look back in Vercel logs for the first 401.
+- **Bookings bug (tester report) fixed, 44c9969:** the page loaded every
+  future class (recurring → 1000+), the .in() lookups failed silently, so
+  booked classes said "Book", My bookings was empty, pre-session check-in /
+  bring a friend / waitlist status were missing. Now bounded to the
+  booking window; same fix in at-risk and Time off. Rule added to CLAUDE.md.
+- Home in the bottom bar where Ted was; Ted card on Home; "Cancel booking"
+  in red + confirm on every cancel; "Booked" tick on the Schedule (44c9969).
+- Next 16.4.3 → 16.4.6 (7 advisories), npm audit 0 (f4dbaea).
+- **Monthly check-in (0069, run 2026-12-05):** weekly for 6-week / 21-day
+  members, monthly (1st–7th, mood + 5 optional questions) for everyone
+  else; email on the 1st to active non-programme members; staff Check-ins
+  page has Weekly | Monthly; at-risk uses the monthly rule for them.
+  Test Member has a December check-in (test data).
+- **Ask Guy:** the 14 "slipping away" are all "never attended": 7 are
+  21-day starters, 6 are the "TEST" invitees. Are classes being booked in
+  the app and attendance marked on Today?
+- **Still open:** leaderboard (Guy: opt-in, on the day's workout page,
+  "not crucial if faff"), logo change (image not received), weekly
+  check-in error (wording unknown).
+
+## Earlier pick-up notes (as of 2026-10-04)
 
 **Run-through, pick up here (2026-10-04):** client side done up to and
 including: Ted tour (account carlossimpson83@gmail.com, member, tour reset
@@ -624,12 +652,12 @@ Carl gives the go-ahead — target end of this week / weekend):
   Re-sent preview (with plain-text part, after "Not spam") went straight
   to the Yahoo inbox. MX/forwarding still recommended, no longer urgent.
 - Workout builder: per-exercise save needed or not? Still unanswered.
-- **21-day starter — waiting on Guy:** name, one-off price, sessions/week
+- **21-day starter — answered 2026-12 (21 days, 3/week, £79; plan exists, Stripe sets the price):** name, one-off price, sessions/week
   (or unlimited). Then: add the plan (migration, programme_length_days
   = 21), rename /owner/conversions to "Programme conversions" with a
   6-week / 21-day switch and the programme on every row. Roster tags and
   the day-21 booking cut-off already work off programme_length_days.
-- **Guy's spec questions:** monthly check-in (replace or add to the weekly
+- **Guy's spec questions (answered in the spec doc, 2026-12 — monthly check-in built in 0069; leaderboard: opt-in on the workout page; refer a friend: 1 pass a month, +1 per guest who joins, guest takes a space — matches 0050):** monthly check-in (replace or add to the weekly
   one?), leaderboard (ranked on what? opt-out?), refer a friend (how many
   free passes? does the guest take a space?).
 - **Auto-setup for new 6-week challenge members — waiting on Guy.** Guy

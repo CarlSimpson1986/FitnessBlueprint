@@ -81,10 +81,10 @@ export default async function AdminPage() {
               className="block border-l-2 border-blueprint-line bg-blueprint-raised/40 rounded px-5 py-5 hover:border-blueprint-accent transition"
             >
               <p className="font-mono text-xs tracking-[0.15em] text-blueprint-accent uppercase mb-2">
-                Weekly check-ins
+                Check-ins
               </p>
               <p className="text-blueprint-muted text-sm leading-relaxed">
-                How members&apos; weeks went — ratings, wins, struggles, notes for the coach.
+                How members are getting on — weekly on a programme, monthly after. Wins, struggles, notes for the coach.
               </p>
             </Link>
           )}

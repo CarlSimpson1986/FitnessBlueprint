@@ -2,6 +2,7 @@
 
 import { requireProfile } from "@/lib/auth";
 import { openCheckinWeek } from "@/lib/weekly-checkin";
+import { MONTHLY_QUESTIONS, openCheckinMonth, type MonthlyAnswerKey } from "@/lib/monthly-checkin";
 import { userFacingError } from "@/lib/user-facing-error";
 
 export type ActionResult = { error?: string };
@@ -73,5 +74,50 @@ export async function submitWeeklyCheckin(rawInput: WeeklyCheckinInput): Promise
     await supabase.from("body_metrics").insert({ member_id: user.id, weight_kg: input.weightKg });
   }
 
+  return {};
+}
+
+export type MonthlyCheckinInput = {
+  mood: number;
+  answers: Partial<Record<MonthlyAnswerKey, string>>;
+};
+
+/**
+ * Saves this month's check-in (monthly_checkins, 0069) for the signed-in
+ * member: a mood, and the five answers if they chose the longer version.
+ * "monthly_checkins: create" (0069) limits the write to their own row and
+ * to members who've said yes to health info; this just gives a plain
+ * message first.
+ */
+export async function submitMonthlyCheckin(input: MonthlyCheckinInput): Promise<ActionResult> {
+  const { supabase, user, profile } = await requireProfile();
+
+  if (!profile.health_consent) {
+    return { error: "Turn on health tracking to check in." };
+  }
+  const monthOf = openCheckinMonth();
+  if (!monthOf) {
+    return { error: "Monthly check-ins open on the 1st — come back then." };
+  }
+  if (![1, 2, 3].includes(input.mood)) {
+    return { error: "Pick how you're feeling to send." };
+  }
+
+  const answers = Object.fromEntries(
+    MONTHLY_QUESTIONS.map(({ key }) => [key, (input.answers[key] ?? "").trim().slice(0, 1000) || null])
+  ) as Record<MonthlyAnswerKey, string | null>;
+
+  const { error } = await supabase.from("monthly_checkins").insert({
+    member_id: user.id,
+    month_of: monthOf,
+    mood: input.mood,
+    ...answers,
+  });
+
+  if (error) {
+    return {
+      error: error.code === "23505" ? "You've already checked in this month — thanks." : userFacingError(error),
+    };
+  }
   return {};
 }

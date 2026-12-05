@@ -38,7 +38,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Your progress",
-    body: "Your streak, lifts and habits. Every Sunday I'll ask how your week went: it takes a minute.",
+    body: "Your streak, lifts and habits. I'll check in on how it's going: every Sunday on a programme, then once a month. It takes a minute.",
     target: "/progress",
   },
   {

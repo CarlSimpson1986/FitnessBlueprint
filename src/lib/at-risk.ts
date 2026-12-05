@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
 import { isInternalAddress } from "@/lib/email";
 import { BOOKING_WINDOW_DAYS } from "@/lib/booking-window";
+import { MONTHLY_OPEN_DAYS, programmeMemberIds, shiftMonth } from "@/lib/monthly-checkin";
 
 type Supabase = SupabaseClient<Database>;
 
@@ -36,9 +37,13 @@ function daysSince(dateKey: string, todayKey: string) {
 /**
  * Members with an active plan who look like they're drifting away:
  * no session attended in NO_SHOW_DAYS days and nothing booked
- * (notTraining), plus members still training but not checking in — no
- * weekly check-in or body-metrics log for 2 weeks, the same rule as the
- * old Monday quiet-member email.
+ * (notTraining), plus members still training but not checking in.
+ * Members on a 6-week / 21-day programme check in weekly: flagged with no
+ * weekly check-in or body-metrics log for 2 weeks (the old Monday
+ * quiet-member rule). Everyone else checks in monthly (0069): flagged
+ * when they've missed the latest monthly check-in whose window has
+ * closed (this month's after the 7th, otherwise last month's) and logged
+ * no body metrics for 2 weeks.
  * Shared by /owner/at-risk, the owner dashboard highlights and the
  * Monday at-risk digest email. Pass the owner's RLS-respecting client
  * (every table here has an is_coach_or_owner() read policy, 0002/0016/
@@ -74,7 +79,11 @@ export async function computeAtRisk(supabase: Supabase) {
     .lte("session_date", ukDateKey(new Date(now.getTime() + (BOOKING_WINDOW_DAYS + 1) * DAY_MS)));
   const sessionDate = new Map((recentSessions ?? []).map((s) => [s.id, s.session_date]));
 
-  const [recentBookings, checkins, metrics] = await Promise.all([
+  // The latest monthly check-in a monthly member should have done by now.
+  const thisMonth = `${todayKey.slice(0, 7)}-01`;
+  const dueMonth = Number(todayKey.slice(8, 10)) > MONTHLY_OPEN_DAYS ? thisMonth : shiftMonth(thisMonth, -1);
+
+  const [recentBookings, checkins, monthlyCheckins, metrics, onProgramme] = await Promise.all([
     inChunks([...sessionDate.keys()], (chunk) =>
       supabase.from("bookings").select("member_id, session_id, status").in("session_id", chunk).in("status", ["attended", "booked"])
     ),
@@ -82,8 +91,12 @@ export async function computeAtRisk(supabase: Supabase) {
       supabase.from("weekly_checkins").select("member_id, week_of").in("member_id", chunk).gte("week_of", twoWeeksAgoKey)
     ),
     inChunks(memberIds, (chunk) =>
+      supabase.from("monthly_checkins").select("member_id, month_of").in("member_id", chunk).gte("month_of", dueMonth)
+    ),
+    inChunks(memberIds, (chunk) =>
       supabase.from("body_metrics").select("member_id, recorded_at").in("member_id", chunk).gte("recorded_at", `${twoWeeksAgoKey}T00:00:00Z`)
     ),
+    programmeMemberIds(supabase),
   ]);
 
   const lastAttended = new Map<string, string>();
@@ -112,10 +125,12 @@ export async function computeAtRisk(supabase: Supabase) {
     if (latest) lastAttended.set(id, latest);
   }
 
-  const checkedInRecently = new Set([
-    ...checkins.map((c) => c.member_id),
-    ...metrics.map((m) => m.member_id),
-  ]);
+  const loggedMetrics = new Set(metrics.map((m) => m.member_id));
+  const weeklyDone = new Set(checkins.map((c) => c.member_id));
+  const monthlyDone = new Set(monthlyCheckins.map((c) => c.member_id));
+  const checkedInRecently = new Set(
+    memberIds.filter((id) => loggedMetrics.has(id) || (onProgramme.has(id) ? weeklyDone.has(id) : monthlyDone.has(id) || weeklyDone.has(id)))
+  );
 
   const rows = activeMembers.map((m) => {
     const last = lastAttended.get(m.id) ?? null;

@@ -121,9 +121,9 @@ export const FAQ: FaqSection[] = [
           "No, that list is set by the gym, so just tick the ones you did each day. Your own habits are part of your goal: you choose them when you set your goal with Coach Ted (Profile, then Goals).",
       },
       {
-        question: "What's the Sunday check-in?",
+        question: "How do check-ins work?",
         answer:
-          "Every Sunday Coach Ted asks how your week went: energy, sleep, food, your win and what got in the way. It takes a minute and helps your coach and Ted help you.",
+          "On a 6-week or 21-day programme, Coach Ted checks in every Sunday: energy, sleep, food, your win and what got in the way. After that it's once a month, from the 1st to the 7th: one tap to say how training's going, or add a few words if you want. Either way it takes a minute and helps your coach and Ted help you.",
       },
     ],
   },

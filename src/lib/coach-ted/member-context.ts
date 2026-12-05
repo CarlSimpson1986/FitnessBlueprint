@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { computeWeekStreak } from "@/lib/progress";
+import { monthLabel } from "@/lib/monthly-checkin";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -70,7 +71,7 @@ export async function buildMemberProfile(supabase: Supabase, memberId: string): 
   const since = new Date(Date.now() - RECENT_DAYS * DAY_MS);
   const sinceDate = since.toISOString().slice(0, 10);
 
-  const [profile, goals, checkins, metrics, attended, readiness, membership, logs] = await Promise.all([
+  const [profile, goals, checkins, metrics, attended, readiness, membership, logs, monthly] = await Promise.all([
     supabase.from("profiles").select("full_name, track_body_metrics").eq("id", memberId).maybeSingle(),
     supabase
       .from("goals")
@@ -109,6 +110,13 @@ export async function buildMemberProfile(supabase: Supabase, memberId: string): 
       .select("exercise_id, weight_kg, reps")
       .eq("member_id", memberId)
       .not("weight_kg", "is", null),
+    // Monthly check-in (0069) — members not on a programme do these instead of weekly.
+    supabase
+      .from("monthly_checkins")
+      .select("month_of, mood, training, went_well, been_hard, niggles, from_coach")
+      .eq("member_id", memberId)
+      .order("month_of", { ascending: false })
+      .limit(1),
   ]);
 
   const lines: string[] = [];
@@ -170,6 +178,17 @@ export async function buildMemberProfile(supabase: Supabase, memberId: string): 
     );
   } else {
     lines.push("Attendance: no sessions attended yet");
+  }
+
+  for (const c of monthly.data ?? []) {
+    const mood = ["", "not great", "okay", "good"][c.mood] ?? "";
+    const parts = [`Monthly check-in (${monthLabel(c.month_of)}): feeling ${mood} about their training`];
+    if (c.training) parts.push(`how training's going: ${c.training}`);
+    if (c.went_well) parts.push(`gone well: ${c.went_well}`);
+    if (c.been_hard) parts.push(`been hard: ${c.been_hard}`);
+    if (c.niggles) parts.push(`niggles: ${c.niggles}`);
+    if (c.from_coach) parts.push(`wants from their coach: ${c.from_coach}`);
+    lines.push(parts.join("; "));
   }
 
   for (const c of checkins.data ?? []) {
