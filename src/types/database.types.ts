@@ -1017,6 +1017,24 @@ export type Database = {
         }
         Relationships: []
       }
+      leaderboard_optins: {
+        Row: {
+          session_id: string
+          member_id: string
+          created_at: string
+        }
+        Insert: {
+          session_id: string
+          member_id: string
+          created_at?: string
+        }
+        Update: {
+          session_id?: string
+          member_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       monthly_checkins: {
         Row: {
           id: string
@@ -1697,6 +1715,21 @@ export type Database = {
         Returns: {
           id: string
           full_name: string
+        }[]
+      }
+      day_leaderboard: {
+        Args: { p_date: string }
+        Returns: {
+          kind: string
+          board_key: string
+          board_title: string
+          score_type: string | null
+          first_name: string
+          is_me: boolean
+          rounds: number | null
+          reps: number | null
+          time_seconds: number | null
+          weight_kg: number | null
         }[]
       }
       event_people: {

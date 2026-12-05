@@ -104,6 +104,16 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
   const [reps, setReps] = useState(set.reps?.toString() ?? "");
   const [time, setTime] = useState(set.timeSeconds?.toString() ?? "");
   const [distance, setDistance] = useState(set.distanceM?.toString() ?? "");
+  // Every save sends the whole set, not just the box that changed: the
+  // save is an upsert of the full row, so sending only reps used to wipe
+  // the weight typed a moment before (found 2026-12-05).
+  const saveAll = () =>
+    onSave({
+      weightKg: numberOrNull(weight),
+      reps: numberOrNull(reps),
+      timeSeconds: numberOrNull(time),
+      distanceM: numberOrNull(distance),
+    });
 
   const fieldClass =
     "w-16 bg-blueprint-raised border border-blueprint-line rounded text-sm text-center text-blueprint-ink px-1 py-1.5 focus:outline-none focus:border-blueprint-accent";
@@ -121,7 +131,7 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
           placeholder="kg"
           value={weight}
           onChange={(e) => setWeight(e.target.value)}
-          onBlur={() => onSave({ weightKg: numberOrNull(weight) })}
+          onBlur={saveAll}
           className={fieldClass}
         />
       )}
@@ -132,7 +142,7 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
           placeholder="reps"
           value={reps}
           onChange={(e) => setReps(e.target.value)}
-          onBlur={() => onSave({ reps: numberOrNull(reps) })}
+          onBlur={saveAll}
           className={fieldClass}
         />
       )}
@@ -143,7 +153,7 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
           placeholder="sec"
           value={time}
           onChange={(e) => setTime(e.target.value)}
-          onBlur={() => onSave({ timeSeconds: numberOrNull(time) })}
+          onBlur={saveAll}
           className={fieldClass}
         />
       )}
@@ -154,7 +164,7 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
           placeholder="m"
           value={distance}
           onChange={(e) => setDistance(e.target.value)}
-          onBlur={() => onSave({ distanceM: numberOrNull(distance) })}
+          onBlur={saveAll}
           className={fieldClass}
         />
       )}
@@ -406,6 +416,12 @@ export function LiveLogging({
         <div className="flex items-center justify-between mb-4">
           <Link href="/" className="text-xs text-blueprint-muted hover:text-blueprint-accent">
             ← Home
+          </Link>
+          <Link
+            href={`/sessions/${sessionId}/leaderboard`}
+            className="text-xs text-blueprint-muted hover:text-blueprint-accent"
+          >
+            🏆 Leaderboard
           </Link>
         </div>
         <p className="fb-eyebrow mb-1">with {coachName}</p>

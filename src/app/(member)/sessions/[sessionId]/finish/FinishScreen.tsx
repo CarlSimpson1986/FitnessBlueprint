@@ -74,6 +74,14 @@ export function FinishScreen({
           </div>
         )}
 
+        <Link
+          href={`/sessions/${sessionId}/leaderboard`}
+          className="fb-card flex items-center justify-between gap-3 mb-4 hover:border-blueprint-accent transition"
+        >
+          <span className="text-sm text-blueprint-ink">🏆 See today&apos;s leaderboard — and add your scores</span>
+          <span className="text-xs text-blueprint-accent shrink-0">Open →</span>
+        </Link>
+
         {done ? (
           <div className="fb-card text-center">
             <p className="text-blueprint-ink">Thanks — saved.</p>

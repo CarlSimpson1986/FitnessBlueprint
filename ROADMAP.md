@@ -28,9 +28,18 @@ spec lives in the shared Google Doc; this is status, not spec.
 - **Ask Guy:** the 14 "slipping away" are all "never attended": 7 are
   21-day starters, 6 are the "TEST" invitees. Are classes being booked in
   the app and attendance marked on Today?
-- **Still open:** leaderboard (Guy: opt-in, on the day's workout page,
-  "not crucial if faff"), logo change (image not received), weekly
-  check-in error (wording unknown).
+- **Leaderboard (0070, run 2026-12-05):** opt-in per class ("Put me on
+  today's leaderboard"), from the workout page and the finish screen. One
+  board per day across classes: AMRAP / for-time parts, plus heaviest set
+  per lift. First names only, via day_leaderboard(); not on the TV (ask
+  Guy first). Only for a class booked/attended.
+- **Logging bug fixed:** saving a set's reps wiped the weight typed just
+  before it (each box upserted the whole row with only its own value).
+  Every kg + reps lift logged before 2026-12-05 may be missing its weight,
+  so old "you shifted Xkg" totals and Progress lift history undercount.
+  Lost weights can't be recovered.
+- **Still open:** logo change (image not received), weekly check-in error
+  (wording unknown).
 
 ## Earlier pick-up notes (as of 2026-10-04)
 
