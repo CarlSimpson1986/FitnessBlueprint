@@ -1714,7 +1714,6 @@ export type Database = {
         }
         Returns: {
           id: string
-          full_name: string
         }[]
       }
       day_leaderboard: {

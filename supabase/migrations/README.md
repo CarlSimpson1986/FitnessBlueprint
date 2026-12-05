@@ -30,6 +30,7 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0047_session_notes.sql` | Coach post-session notes (tags + short text), one per member per session. Written by the owner or the coach taking the session; read like check-ins (Check-ins switch + health consent); members no longer read notes about them |
 | `0069_monthly_checkins.sql` | Monthly check-in for members not on a 6-week / 21-day programme (`monthly_checkins`: mood + 5 optional answers) + RLS like weekly check-ins (own row with health consent; staff read with the Check-ins switch); `monthly_checkin_reminder` email type |
 | `0070_leaderboard.sql` | Daily leaderboard: `leaderboard_optins` (opt-in per class, only if booked/attended) + RLS; `day_leaderboard(date)` security-definer function returning first names and best scores / heaviest lifts for opted-in members only |
+| `0071_profile_email_guard.sql` | Security review 2026-12-05: trigger keeps a member's `profiles.email` equal to their login email (owner/service role exempt) — Stripe matched payments by it; `lookup_member_by_email` returns id only |
 
 ## Adding a new migration
 

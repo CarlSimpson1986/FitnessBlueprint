@@ -40,8 +40,19 @@ spec lives in the shared Google Doc; this is status, not spec.
   Every kg + reps lift logged before 2026-12-05 may be missing its weight,
   so old "you shifted Xkg" totals and Progress lift history undercount.
   Lost weights can't be recovered.
-- **Still open:** logo change (image not received), weekly check-in error
-  (wording unknown).
+- **New FB logo** on all app icons (f900b11).
+- **Full security review + pen test (2026-12-05):** tests, audit (0 vulns),
+  secrets scan incl. git history, RLS on every table, every API route and
+  server action, live signed-out probes, member-level API read test,
+  Supabase advisors (0 errors), Vercel logs, headers. Fixed (0071, run):
+  members could set profiles.email to anyone's address — Stripe matched
+  payments by it, so a newcomer's paid plan could land on an impostor;
+  lookup_member_by_email leaked full names. Not fixable on Supabase free
+  plan: leaked-password protection. Ignored on purpose: "callable security
+  definer" advisor warnings (each function checks the caller), 30
+  unindexed-FK info notes (tiny tables).
+- **Still open:** weekly check-in error (wording unknown; nothing in the
+  last 3 days of Vercel logs).
 
 ## Earlier pick-up notes (as of 2026-10-04)
 
