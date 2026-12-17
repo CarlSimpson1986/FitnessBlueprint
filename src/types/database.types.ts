@@ -74,6 +74,7 @@ export type Database = {
           price_pence: number
           billing_type: string
           sessions_per_week: number | null
+          sessions_per_month: number | null
           credit_pack_size: number | null
           programme_length_days: number | null
           is_active: boolean
@@ -87,6 +88,7 @@ export type Database = {
           price_pence: number
           billing_type: string
           sessions_per_week?: number | null
+          sessions_per_month?: number | null
           credit_pack_size?: number | null
           programme_length_days?: number | null
           is_active?: boolean
@@ -100,6 +102,7 @@ export type Database = {
           price_pence?: number
           billing_type?: string
           sessions_per_week?: number | null
+          sessions_per_month?: number | null
           credit_pack_size?: number | null
           programme_length_days?: number | null
           is_active?: boolean

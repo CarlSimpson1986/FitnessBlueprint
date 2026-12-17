@@ -1,7 +1,7 @@
 /**
  * How far ahead members can book, in days (UK dates): on a Tuesday, up to
  * next Tuesday. Enforced by book_session() (latest:
- * supabase/migrations/0059_weekly_allowance_counts_late_cancels.sql) —
+ * supabase/migrations/0073_monthly_allowance.sql) —
  * change both together.
  */
 export const BOOKING_WINDOW_DAYS = 7;

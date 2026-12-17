@@ -73,7 +73,7 @@ export const FAQ: FaqSection[] = [
       {
         question: "How many classes can I book?",
         answer:
-          "It depends on your plan. 1 a week and 2 a week (and the 1x and 2x 6-week programmes) cover 1 or 2 classes each Monday to Sunday week, 6 per month covers up to 2 a week, and Unlimited has no weekly cap; the top of My bookings shows how many you've used. Hyrox only covers Hyrox classes. A drop-in is one class.",
+          "It depends on your plan. 1 a week covers 4 classes a calendar month, 2 a week covers 8, and 6 per month covers 6, used whenever you like and reset on the 1st (unused classes don't carry over). The 1x and 2x 6-week programmes cover 1 or 2 classes each Monday to Sunday week, and Unlimited has no cap. The top of My bookings shows how many you've used. Hyrox only covers Hyrox classes. A drop-in is one class.",
       },
       {
         question: "My programme is ending. What happens next?",

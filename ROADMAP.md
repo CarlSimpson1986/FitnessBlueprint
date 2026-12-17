@@ -6,6 +6,18 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
+**2026-12-17 (Carl + Claude) — monthly allowance, 0073 NOT RUN YET:**
+- Guy wants monthly, not weekly, balances. Decided: 2 a week = 8 a
+  calendar month, 1 a week = 4, 6 per month = a real 6 (was 2-a-week
+  stand-in from 0072). Resets on the 1st (UK), no rollover, no weekly cap.
+  A class counts in the month it's ON. Same counting rule as 0059 (late
+  cancels count, excused don't), now one helper `plan_classes_used()`
+  used by book_session and accept_booking_invite (which also fixes buddy
+  invites ignoring attended/late-cancelled classes). New column
+  `membership_plans.sessions_per_month`. Bookings page shows "3/8 this
+  month" / "Month full"; FAQ updated. After running 0073, run
+  supabase/manual/booking-credit-tests.sql (new "(0073)" checks).
+
 **2026-12-05 (Carl + Claude):**
 - **Ted was down** (Anthropic key in Vercel deleted/invalid: every answer
   was "lost my train of thought"). New key in Vercel, redeployed, tested.

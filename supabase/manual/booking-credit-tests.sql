@@ -14,7 +14,7 @@
 -- a coach, test plans and sessions, then calls the real functions the app
 -- uses (book_session, cancel_booking, join_waitlist, accept_waitlist_offer
 -- — latest versions in 0050 / 0054 / 0055 / 0010), signed in as each
--- member. Checks marked "(0055)" / "(0056)" / "(0059)" fail until that
+-- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" fail until that
 -- migration has been run.
 --
 -- Not covered (can't be, from one SQL session): two people booking the
@@ -40,13 +40,14 @@ declare
   m_6wk uuid := gen_random_uuid();    -- 6-week programme, started 35 days ago
   m_hyrox uuid := gen_random_uuid();  -- Hyrox-only plan
   m_lc uuid := gen_random_uuid();     -- 1x a week, for the late-cancel checks (0059)
+  m_mo uuid := gen_random_uuid();     -- 1 a calendar month (0073)
 
   -- plans
-  p_pack uuid; p_unl uuid; p_1x uuid; p_6wk uuid; p_hyrox uuid;
+  p_pack uuid; p_unl uuid; p_1x uuid; p_6wk uuid; p_hyrox uuid; p_mo uuid;
 
   -- sessions
   s_a uuid; s_b uuid; s_c uuid; s_soon uuid; s_full uuid; s_full2 uuid;
-  s_week1 uuid; s_week2 uuid; s_past uuid; s_far uuid; s_cancelled uuid; s_6wk_late uuid;
+  s_week1 uuid; s_week2 uuid; s_month1 uuid; s_month2 uuid; v_month_day date; s_past uuid; s_far uuid; s_cancelled uuid; s_6wk_late uuid;
 
   v_bk bookings%rowtype;
   v_bk_a bookings%rowtype;
@@ -116,13 +117,13 @@ begin
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated',
          'sqltest-' || u.n || '-' || v_tag || '@fitnessblueprints.invalid', '{}'::jsonb, '{}'::jsonb, now(), now()
   from (values (v_coach, 'coach'), (m_none, 'none'), (m_pack, 'pack'), (m_unl, 'unl'),
-               (m_1x, '1x'), (m_6wk, '6wk'), (m_hyrox, 'hyrox'), (m_lc, 'lc')) as u(id, n);
+               (m_1x, '1x'), (m_6wk, '6wk'), (m_hyrox, 'hyrox'), (m_lc, 'lc'), (m_mo, 'mo')) as u(id, n);
 
   insert into profiles (id, role, full_name, email)
   select u.id, u.role::member_role, 'SQL test ' || u.n, 'sqltest-' || u.n || '-' || v_tag || '@fitnessblueprints.invalid'
   from (values (v_coach, 'coach', 'coach'), (m_none, 'member', 'none'), (m_pack, 'member', 'pack'),
                (m_unl, 'member', 'unl'), (m_1x, 'member', '1x'), (m_6wk, 'member', '6wk'),
-               (m_hyrox, 'member', 'hyrox'), (m_lc, 'member', 'lc')) as u(id, role, n);
+               (m_hyrox, 'member', 'hyrox'), (m_lc, 'member', 'lc'), (m_mo, 'member', 'mo')) as u(id, role, n);
 
   insert into membership_plans (code, name, price_pence, billing_type, sessions_per_week, credit_pack_size, programme_length_days, allowed_template_codes)
   values ('sqltest_pack_' || v_tag, 'SQL test pack', 0, 'one_off', null, 2, null, null) returning id into p_pack;
@@ -135,13 +136,17 @@ begin
   insert into membership_plans (code, name, price_pence, billing_type, sessions_per_week, credit_pack_size, programme_length_days, allowed_template_codes)
   values ('sqltest_hyrox_' || v_tag, 'SQL test hyrox', 0, 'recurring', null, null, null, '{hyrox}') returning id into p_hyrox;
 
+  insert into membership_plans (code, name, price_pence, billing_type, sessions_per_week, sessions_per_month, credit_pack_size, programme_length_days, allowed_template_codes)
+  values ('sqltest_mo_' || v_tag, 'SQL test 1 a month', 0, 'recurring', null, 1, null, null, null) returning id into p_mo;
+
   insert into member_memberships (member_id, plan_id, status, started_at) values
     (m_pack, p_pack, 'active', now()),
     (m_unl, p_unl, 'active', now()),
     (m_1x, p_1x, 'active', now()),
     (m_6wk, p_6wk, 'active', now() - interval '35 days'),
     (m_hyrox, p_hyrox, 'active', now()),
-    (m_lc, p_1x, 'active', now());
+    (m_lc, p_1x, 'active', now()),
+    (m_mo, p_mo, 'active', now());
 
   insert into credit_ledger (member_id, delta, reason) values (m_pack, 2, 'signup_bonus');
 
@@ -168,6 +173,17 @@ begin
     values (v_gcp, v_coach, v_monday, '09:00', 60, 10) returning id into s_week1;
   insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
     values (v_gcp, v_coach, v_monday + 1, '09:00', 60, 10) returning id into s_week2;
+  -- Two classes in the same calendar month inside the 7-day window (0073):
+  -- tomorrow and 7 days out, or, if the window crosses a month end, the
+  -- 1st of next month and 7 days out.
+  v_month_day := v_today + 1;
+  if date_trunc('month', v_month_day) <> date_trunc('month', v_today + 7) then
+    v_month_day := date_trunc('month', v_today + 7)::date;
+  end if;
+  insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+    values (v_gcp, v_coach, v_month_day, '08:00', 60, 10) returning id into s_month1;
+  insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+    values (v_gcp, v_coach, v_today + 7, '08:30', 60, 10) returning id into s_month2;
   insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
     values (v_gcp, v_coach, v_today - 1, '10:00', 60, 10) returning id into s_past;
   insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
@@ -239,6 +255,19 @@ begin
   end;
   v_lines := v_lines || pg_temp.expect_error('1x a week: a late cancel still counts, can''t rebook (0059)', m_lc,
     format('select book_session(%L)', s_soon), 'session(s) a week');
+
+  -- --------------------------------------------------------------------------
+  -- Monthly limit (0073)
+  -- --------------------------------------------------------------------------
+  begin
+    perform pg_temp.sign_in_as(m_mo);
+    perform book_session(s_month1);
+    v_lines := v_lines || 'PASS  1 a month: first class that month books (0073)'::text;
+  exception when others then
+    v_lines := v_lines || ('FAIL  1 a month: first class that month books (0073) — ' || sqlerrm);
+  end;
+  v_lines := v_lines || pg_temp.expect_error('1 a month: second class the same month is refused (0073)', m_mo,
+    format('select book_session(%L)', s_month2), 'session(s) a month');
 
   -- --------------------------------------------------------------------------
   -- Credits (2-credit pack)

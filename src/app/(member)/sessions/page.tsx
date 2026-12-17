@@ -53,7 +53,7 @@ export default async function SessionsPage() {
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.from("membership_plans").select("id, name, credit_pack_size, sessions_per_week"),
+    supabase.from("membership_plans").select("id, name, credit_pack_size, sessions_per_week, sessions_per_month"),
     supabase.from("credit_ledger").select("delta").eq("member_id", user.id),
   ]);
 
@@ -67,43 +67,75 @@ export default async function SessionsPage() {
     ? (creditLedgerRows ?? []).reduce((sum, row) => sum + row.delta, 0)
     : null;
 
-  // "X/Y this week" for capped recurring plans — mirrors book_session()
-  // (0059): same Mon-Sun week, and the same classes count — booked,
+  // Plan allowance ("3/8 this month", "1/3 this week") — mirrors
+  // book_session() (0073): a calendar month (UK dates) for monthly plans,
+  // a Mon-Sun week for weekly ones, and the same classes count — booked,
   // attended, no-show, or cancelled inside 3 hours of the start — so what
   // a member sees here always matches what actually blocks them.
-  let weeklyUsed: number | null = null;
-  if (activePlan?.sessions_per_week != null) {
-    const now = new Date();
-    const dow = now.getDay();
-    const daysSinceMonday = dow === 0 ? 6 : dow - 1;
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - daysSinceMonday);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 6);
+  const allowance =
+    activePlan?.sessions_per_month != null
+      ? { cap: activePlan.sessions_per_month, period: "month" as const }
+      : activePlan?.sessions_per_week != null
+        ? { cap: activePlan.sessions_per_week, period: "week" as const }
+        : null;
+  // A period's key: "YYYY-MM" for a month, that week's Monday for a week.
+  const periodKeyOf = (dateKey: string) => {
+    if (allowance?.period === "month") return dateKey.slice(0, 7);
+    const d = new Date(`${dateKey}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  };
+  const ukToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+  const usedByPeriod = new Map<string, number>();
+  if (allowance) {
+    // From the start of today's period to the end of the period the last
+    // bookable day falls in (the 7-day window can cross into next month).
+    const lastKey = lastBookableDate(ukToday);
+    let from: string;
+    let to: string;
+    if (allowance.period === "month") {
+      from = `${ukToday.slice(0, 7)}-01`;
+      // Day 0 of the next month = the last day of lastKey's month.
+      const end = new Date(`${lastKey.slice(0, 7)}-01T00:00:00Z`);
+      end.setUTCMonth(end.getUTCMonth() + 1, 0);
+      to = end.toISOString().slice(0, 10);
+    } else {
+      from = periodKeyOf(ukToday);
+      const end = new Date(`${periodKeyOf(lastKey)}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 6);
+      to = end.toISOString().slice(0, 10);
+    }
 
-    const { data: weekSessions } = await supabase
-      .from("sessions")
-      .select("id, session_date, start_time")
-      .gte("session_date", toLocalDateKey(weekStart))
-      .lte("session_date", toLocalDateKey(weekEnd));
+    // Bookings joined to their session, filtered by date on the session —
+    // only this member's rows, so well under the row cap and no .in() list.
+    // The generated types don't know the bookings -> sessions relation
+    // (session-economics.ts joins the same way), hence the row type.
+    type PeriodBooking = {
+      status: string;
+      cancelled_at: string | null;
+      sessions: { session_date: string; start_time: string };
+    };
+    const { data: periodBookings } = await supabase
+      .from("bookings")
+      .select("status, cancelled_at, sessions!inner(session_date, start_time)")
+      .eq("member_id", user.id)
+      .in("status", ["booked", "attended", "no_show", "cancelled"])
+      .gte("sessions.session_date", from)
+      .lte("sessions.session_date", to)
+      .overrideTypes<PeriodBooking[], { merge: false }>();
 
-    const weekSessionIds = (weekSessions ?? []).map((s) => s.id);
-    const { data: weekBookings } = weekSessionIds.length
-      ? await supabase
-          .from("bookings")
-          .select("session_id, status, cancelled_at")
-          .eq("member_id", user.id)
-          .in("status", ["booked", "attended", "no_show", "cancelled"])
-          .in("session_id", weekSessionIds)
-      : { data: [] };
-
-    const startById = new Map((weekSessions ?? []).map((s) => [s.id, ukSessionStart(s.session_date, s.start_time)]));
-    weeklyUsed = (weekBookings ?? []).filter((b) => {
-      if (b.status !== "cancelled") return true;
-      const start = startById.get(b.session_id);
-      return !!b.cancelled_at && !!start && Date.parse(b.cancelled_at) >= start - LATE_CANCEL_MS;
-    }).length;
+    for (const b of periodBookings ?? []) {
+      const s = b.sessions;
+      if (b.status === "cancelled") {
+        const start = ukSessionStart(s.session_date, s.start_time);
+        if (!b.cancelled_at || Date.parse(b.cancelled_at) < start - LATE_CANCEL_MS) continue;
+      }
+      const key = periodKeyOf(s.session_date);
+      usedByPeriod.set(key, (usedByPeriod.get(key) ?? 0) + 1);
+    }
   }
+  const usedFor = (dateKey: string) => usedByPeriod.get(periodKeyOf(dateKey)) ?? 0;
+  const usedNow = allowance ? usedFor(ukToday) : null;
 
   const [
     { data: myBookings },
@@ -211,27 +243,6 @@ export default async function SessionsPage() {
   const hasStarted = (session: (typeof sessionRows)[number]) =>
     session.session_date < londonDate ||
     (session.session_date === londonDate && session.start_time.slice(0, 5) <= londonTime);
-
-  // Booked count per Mon-Sun week (keyed by that week's Monday), so the
-  // Schedule can show "Week full" before a member taps Book — same week
-  // boundary as book_session() (0023). The current week uses weeklyUsed,
-  // which also counts bookings from earlier in the week that are no longer
-  // in sessionRows.
-  const weekKeyOf = (dateKey: string) => {
-    const d = new Date(`${dateKey}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return d.toISOString().slice(0, 10);
-  };
-  const bookedByWeek = new Map<string, number>();
-  for (const session of sessionRows) {
-    if (!myBookingBySession.has(session.id)) continue;
-    const key = weekKeyOf(session.session_date);
-    bookedByWeek.set(key, (bookedByWeek.get(key) ?? 0) + 1);
-  }
-  const currentWeekKey = weekKeyOf(toLocalDateKey(new Date()));
-  if (weeklyUsed !== null) bookedByWeek.set(currentWeekKey, weeklyUsed);
-  const weekCap = activePlan?.sessions_per_week ?? null;
-  const weekBookedFor = (dateKey: string) => bookedByWeek.get(weekKeyOf(dateKey)) ?? 0;
 
   const sessionsByDate = new Map<string, typeof sessionRows>();
   // Schedule only lists what's bookable: up to BOOKING_WINDOW_DAYS ahead
@@ -351,13 +362,14 @@ export default async function SessionsPage() {
                       />
                     ) : (
                       <BookingButton
-                        // Remounts when that week's count changes, so a stale
+                        // Remounts when that week's / month's count changes, so a stale
                         // "you've hit your limit" error clears after a cancel.
-                        key={`${session.id}-${weekBookedFor(session.session_date)}`}
+                        key={`${session.id}-${usedFor(session.session_date)}`}
                         sessionId={session.id}
                         bookingId={bookingId}
                         isFull={isFull}
-                        weekFull={weekCap !== null && weekBookedFor(session.session_date) >= weekCap}
+                        allowanceFull={allowance !== null && usedFor(session.session_date) >= allowance.cap}
+                        allowancePeriod={allowance?.period}
                       />
                     )}
                   </li>
@@ -387,8 +399,8 @@ export default async function SessionsPage() {
             {activePlanName}
             {creditBalance !== null &&
               ` · ${creditBalance} credit${creditBalance === 1 ? "" : "s"} remaining`}
-            {weeklyUsed !== null &&
-              ` · ${weeklyUsed}/${activePlan?.sessions_per_week} this week`}
+            {allowance &&
+              ` · ${usedNow}/${allowance.cap} this ${allowance.period}`}
           </p>
         )}
 

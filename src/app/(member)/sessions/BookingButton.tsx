@@ -10,15 +10,18 @@ export function BookingButton({
   sessionId,
   bookingId,
   isFull,
-  weekFull = false,
+  allowanceFull = false,
+  allowancePeriod = "week",
   startsAt,
   showBooked = false,
 }: {
   sessionId: string;
   bookingId: string | null;
   isFull: boolean;
-  /** The member's plan allowance for that week is already used up. */
-  weekFull?: boolean;
+  /** The member's plan allowance for that week / month is already used up. */
+  allowanceFull?: boolean;
+  /** Which allowance: weekly plans say "Week full", monthly ones "Month full". */
+  allowancePeriod?: "week" | "month";
   /** Session start (epoch ms, ukSessionStart) — inside 3 hours the cancel warning says it still counts. */
   startsAt?: number;
   /** Show a "Booked" tick beside Cancel — for the Schedule list, where booked and unbooked classes sit together. */
@@ -86,10 +89,10 @@ export function BookingButton({
     );
   }
 
-  if (!bookingId && weekFull) {
+  if (!bookingId && allowanceFull) {
     return (
       <span className="text-xs font-medium text-blueprint-muted border border-blueprint-line/60 rounded-lg px-3 py-2 text-center">
-        Week full
+        {allowancePeriod === "month" ? "Month full" : "Week full"}
       </span>
     );
   }
