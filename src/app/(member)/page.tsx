@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ukSessionStart } from "@/lib/booking-window";
+import { ukSessionStart, ukToday } from "@/lib/booking-window";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { formatSessionDate, formatSessionTime } from "@/lib/format";
@@ -93,6 +93,11 @@ export default async function HomePage() {
     startTime: session.start_time,
     templateName: feedbackTemplateById.get(session.template_id) ?? "Session",
   }));
+
+  // Once a class is marked attended it leaves "Coming up", so keep a way
+  // back in for the rest of the day. Older ones are in Bookings > History.
+  const todayKey = ukToday();
+  const doneToday = feedbackItems.filter((item) => item.sessionDate === todayKey);
 
   const { data: upcomingEvents } = await supabase
     .from("events")
@@ -297,6 +302,22 @@ export default async function HomePage() {
             <span className="text-xs text-blueprint-accent whitespace-nowrap">Check in →</span>
           </Link>
         )}
+
+        {doneToday.map((item) => (
+          <Link
+            key={item.sessionId}
+            href={`/sessions/${item.sessionId}/live`}
+            className="fb-card-accent mb-4 flex items-center justify-between gap-3"
+          >
+            <span>
+              <span className="block text-sm text-blueprint-ink font-medium">
+                Today&apos;s {formatSessionTime(item.startTime)} {item.templateName}
+              </span>
+              <span className="block text-xs text-blueprint-muted mt-0.5">Add or change your weights and scores.</span>
+            </span>
+            <span className="text-xs text-blueprint-accent whitespace-nowrap">Open →</span>
+          </Link>
+        ))}
 
         {nextSession ? (
           <div className="fb-card-accent mb-4">

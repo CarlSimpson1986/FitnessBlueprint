@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { formatSessionDate } from "@/lib/format";
 import { loadFinishedSections, saveFinishedSections } from "@/lib/finished-sections";
 import {
   SEGMENT_TYPE_ACCENT,
@@ -195,11 +196,13 @@ function SetRow({ set, metricType, onSave }: { set: LiveSet; metricType: MetricT
  * like SetRow.
  */
 function PartScoreBlock({
+  sessionId,
   segmentId,
   scoreType,
   score,
   onSaved,
 }: {
+  sessionId: string;
   segmentId: string;
   scoreType: ScoreType;
   score: PartScore | null;
@@ -228,7 +231,7 @@ function PartScoreBlock({
       notes: scoreType === "notes" ? notes : null,
     };
     onSaved(next);
-    const result = await savePartScore({ segmentId, ...next });
+    const result = await savePartScore({ sessionId, segmentId, ...next });
     if (result.error) setError("Couldn't save your score. Try again.");
   }
 
@@ -335,16 +338,25 @@ export function LiveLogging({
   className,
   coachName,
   initialSegments,
+  isOver,
+  sessionDate,
+  needsFinish,
 }: {
   sessionId: string;
   className: string;
   coachName: string;
   initialSegments: LiveSegment[];
+  /** The class has finished: show every part open, to add or fix scores. */
+  isOver: boolean;
+  sessionDate: string;
+  /** Not marked attended yet, so finishing still has to do that. */
+  needsFinish: boolean;
 }) {
   const router = useRouter();
   const [segments, setSegments] = useState(initialSegments);
   const [isPending, startTransition] = useTransition();
   const [finishError, setFinishError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   // Sections the member moved on from with "Finish section" (not every set
   // logged), and the one they've reopened to fix — Carl/Guy, 2026-10-05.
   const [finishedIds, setFinishedIds] = useState<Set<string>>(new Set());
@@ -378,7 +390,8 @@ export function LiveLogging({
     );
 
     startTransition(async () => {
-      await logExerciseSet({
+      const result = await logExerciseSet({
+        sessionId,
         setId,
         exerciseId,
         weightKg: patch.weightKg ?? null,
@@ -386,6 +399,7 @@ export function LiveLogging({
         timeSeconds: patch.timeSeconds ?? null,
         distanceM: patch.distanceM ?? null,
       });
+      setSaveError(result.error ? "That last change didn't save. Tap the box and try again." : null);
     });
   }
 
@@ -407,15 +421,18 @@ export function LiveLogging({
   // it is just previewed by name.
   const isDone = (s: LiveSegment) => isSegmentComplete(s) || finishedIds.has(s.id);
   const activeSegmentIndex = segments.findIndex((s) => !isDone(s));
-  const reachedIndex = activeSegmentIndex === -1 ? segments.length : activeSegmentIndex;
+  const reachedIndex = isOver || activeSegmentIndex === -1 ? segments.length : activeSegmentIndex;
   const allDone = reachedIndex === segments.length;
 
   return (
     <main className="min-h-screen px-5 py-8 pb-24">
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-4">
-          <Link href="/" className="text-xs text-blueprint-muted hover:text-blueprint-accent">
-            ← Home
+          <Link
+            href={isOver ? "/sessions?tab=history" : "/"}
+            className="text-xs text-blueprint-muted hover:text-blueprint-accent"
+          >
+            {isOver ? "← History" : "← Home"}
           </Link>
           <Link
             href={`/sessions/${sessionId}/leaderboard`}
@@ -424,8 +441,15 @@ export function LiveLogging({
             🏆 Leaderboard
           </Link>
         </div>
-        <p className="fb-eyebrow mb-1">with {coachName}</p>
-        <h1 className="text-2xl font-semibold text-blueprint-ink mb-6">{className}</h1>
+        <p className="fb-eyebrow mb-1">
+          {isOver ? `${formatSessionDate(sessionDate)} · ` : ""}with {coachName}
+        </p>
+        <h1 className={`text-2xl font-semibold text-blueprint-ink ${isOver ? "mb-2" : "mb-6"}`}>{className}</h1>
+        {isOver && (
+          <p className="text-xs text-blueprint-muted mb-6">
+            Add or change your weights and scores. They save as you go.
+          </p>
+        )}
 
         <div className="space-y-4">
           {segments.map((segment, segIndex) => {
@@ -438,7 +462,7 @@ export function LiveLogging({
             }
 
             const isReopened = segment.id === reopenedId;
-            if (segIndex < reachedIndex && !isReopened) {
+            if (!isOver && segIndex < reachedIndex && !isReopened) {
               return (
                 <div key={segment.id} className="fb-card">
                   <DoneRow
@@ -472,6 +496,7 @@ export function LiveLogging({
                       <p className="text-sm text-blueprint-ink whitespace-pre-line">{segment.textContent}</p>
                       {segment.scoreType !== "none" && (
                         <PartScoreBlock
+                          sessionId={sessionId}
                           segmentId={segment.id}
                           scoreType={segment.scoreType}
                           score={segment.score}
@@ -506,20 +531,29 @@ export function LiveLogging({
                       />
                     ))
                   )}
-                  <button
-                    type="button"
-                    onClick={() => (isReopened ? setReopenedId(null) : finishSection(segment.id))}
-                    className="w-full text-xs font-mono uppercase tracking-wide text-blueprint-ink border border-blueprint-line rounded py-2 hover:border-blueprint-accent hover:text-blueprint-accent transition"
-                  >
-                    {isReopened ? "Done editing" : isSegmentUntouched(segment) ? "Skip / finish section" : "Finish section"}
-                  </button>
+                  {!isOver && (
+                    <button
+                      type="button"
+                      onClick={() => (isReopened ? setReopenedId(null) : finishSection(segment.id))}
+                      className="w-full text-xs font-mono uppercase tracking-wide text-blueprint-ink border border-blueprint-line rounded py-2 hover:border-blueprint-accent hover:text-blueprint-accent transition"
+                    >
+                      {isReopened ? "Done editing" : isSegmentUntouched(segment) ? "Skip / finish section" : "Finish section"}
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
 
-        {allDone ? (
+        {saveError && <p className="text-sm text-red-400 mt-4">{saveError}</p>}
+
+        {isOver && !needsFinish ? (
+          // Already marked attended, and every box saves itself.
+          <Link href="/sessions?tab=history" className="fb-btn-primary block text-center mt-6">
+            Done
+          </Link>
+        ) : allDone ? (
           <button type="button" onClick={handleFinish} disabled={isPending} className="fb-btn-primary w-full mt-6">
             {isPending ? "…" : "Finish workout"}
           </button>

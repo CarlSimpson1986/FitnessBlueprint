@@ -2,7 +2,7 @@
 // UTC, so these are the places a clock change could quietly shift things.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lastBookableDate, ukSessionStart } from "@/lib/booking-window";
+import { isSessionOver, lastBookableDate, ukSessionStart, ukToday } from "@/lib/booking-window";
 import { latestCheckinWeek, openCheckinWeek, shiftWeek } from "@/lib/weekly-checkin";
 
 test("ukSessionStart takes an hour off in BST, nothing in GMT", () => {
@@ -20,9 +20,21 @@ test("ukSessionStart just after UK midnight in summer is the previous UTC day", 
   assert.equal(ukSessionStart("2026-07-01", "00:30:00"), Date.UTC(2026, 5, 30, 23, 30));
 });
 
-test("lastBookableDate is a week ahead, across month and year ends", () => {
-  assert.equal(lastBookableDate("2026-10-25"), "2026-11-01");
-  assert.equal(lastBookableDate("2026-12-28"), "2027-01-04");
+test("lastBookableDate is two weeks ahead, across month and year ends", () => {
+  assert.equal(lastBookableDate("2026-10-25"), "2026-11-08");
+  assert.equal(lastBookableDate("2026-12-28"), "2027-01-11");
+});
+
+test("ukToday follows UK midnight, not UTC", () => {
+  assert.equal(ukToday(new Date("2026-06-30T23:30:00Z")), "2026-07-01");
+  assert.equal(ukToday(new Date("2026-12-22T23:30:00Z")), "2026-12-22");
+});
+
+test("isSessionOver is true from the end of the class, UK time", () => {
+  // 18:00 BST for 60 minutes = over at 18:00 UTC.
+  const s = { session_date: "2026-07-01", start_time: "18:00:00", duration_minutes: 60 };
+  assert.equal(isSessionOver(s, Date.UTC(2026, 6, 1, 17, 59)), false);
+  assert.equal(isSessionOver(s, Date.UTC(2026, 6, 1, 18, 0)), true);
 });
 
 test("a check-in opens Sunday and stays open to Wednesday", () => {

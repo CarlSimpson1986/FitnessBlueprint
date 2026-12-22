@@ -10,7 +10,7 @@ import { requireCoachOrOwner } from "@/lib/auth";
  */
 
 export const COACH_AREAS = [
-  { key: "today", column: "can_view_today", label: "Today", hint: "Their sessions and attendance" },
+  { key: "today", column: "can_view_today", label: "Upcoming", hint: "Their classes this week, who's booked, attendance" },
   { key: "programme", column: "can_view_programme", label: "Programme", hint: "The programme calendar, view only" },
   {
     key: "checkins",

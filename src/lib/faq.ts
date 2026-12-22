@@ -53,7 +53,7 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         question: "How do I book a class?",
-        answer: `My bookings, then Schedule, then Book next to the class. Classes open ${BOOKING_WINDOW_DAYS} days ahead: on a Tuesday you can book up to next Tuesday. Your booked classes show under My bookings and on your home screen.`,
+        answer: `My bookings, then Schedule, then Book next to the class. Classes open ${BOOKING_WINDOW_DAYS} days ahead: on a Tuesday you can book up to the Tuesday after next. Your booked classes show under My bookings and on your home screen.`,
       },
       {
         question: "How do I cancel, and do I lose anything?",
@@ -104,6 +104,11 @@ export const FAQ: FaqSection[] = [
         question: "How do I log my workout?",
         answer:
           "In class, open the session from your home screen and tap Start session. Type your weights and reps as you go and tap Finish section to move on; tap Edit on a finished section to fix anything. Warm-ups and cool-downs have nothing to log. Tap Finish workout at the end.",
+      },
+      {
+        question: "Can I add or change my weights after class?",
+        answer:
+          "Yes. Go to Bookings, then History, and tap the class. Type in your weights or scores, or change what's there: it saves as you go.",
       },
       {
         question: "Does the app connect to my watch, Apple Health or MyFitnessPal?",

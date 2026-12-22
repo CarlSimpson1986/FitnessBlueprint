@@ -1,11 +1,32 @@
 "use server";
 
 import { requireProfile } from "@/lib/auth";
+import { ukSessionStart, ukToday } from "@/lib/booking-window";
 
 import { userFacingError } from "@/lib/user-facing-error";
 export type ActionResult = { error?: string };
 
+/**
+ * When a score counts as logged. Added or fixed on a later day (History),
+ * it takes the class's own time, so "Last time" on the live screen stays
+ * in the order the classes happened.
+ */
+async function loggedAtFor(
+  supabase: Awaited<ReturnType<typeof requireProfile>>["supabase"],
+  sessionId: string
+): Promise<string> {
+  const { data: session } = await supabase
+    .from("sessions")
+    .select("session_date, start_time")
+    .eq("id", sessionId)
+    .maybeSingle();
+  return session && session.session_date < ukToday()
+    ? new Date(ukSessionStart(session.session_date, session.start_time)).toISOString()
+    : new Date().toISOString();
+}
+
 export type LogSetInput = {
+  sessionId: string;
   setId: string;
   exerciseId: string;
   weightKg: number | null;
@@ -19,10 +40,20 @@ export type LogSetInput = {
  * live session, not all at once at the end (see session-template-spec.md).
  * RLS ("members log own exercises" / "members correct own exercise logs",
  * 0015) is what authorizes this; the (set_id, member_id) unique constraint
- * (0020) is what the upsert targets.
+ * (0020) is what the upsert targets. Clearing every box deletes the row
+ * ("exercise_logs: delete", 0074) — the table doesn't allow an empty one.
  */
 export async function logExerciseSet(input: LogSetInput): Promise<ActionResult> {
   const { supabase, user } = await requireProfile();
+
+  if (input.weightKg === null && input.reps === null && input.timeSeconds === null && input.distanceM === null) {
+    const { error } = await supabase
+      .from("exercise_logs")
+      .delete()
+      .eq("set_id", input.setId)
+      .eq("member_id", user.id);
+    return error ? { error: userFacingError(error) } : {};
+  }
 
   const { error } = await supabase
     .from("exercise_logs")
@@ -35,6 +66,7 @@ export async function logExerciseSet(input: LogSetInput): Promise<ActionResult> 
         reps: input.reps,
         time_seconds: input.timeSeconds,
         distance_m: input.distanceM,
+        logged_at: await loggedAtFor(supabase, input.sessionId),
       },
       { onConflict: "set_id,member_id" }
     );
@@ -47,6 +79,7 @@ export async function logExerciseSet(input: LogSetInput): Promise<ActionResult> 
 }
 
 export type PartScoreInput = {
+  sessionId: string;
   segmentId: string;
   rounds: number | null;
   reps: number | null;
@@ -81,7 +114,7 @@ export async function savePartScore(input: PartScoreInput): Promise<ActionResult
       reps: input.reps,
       time_seconds: input.timeSeconds,
       notes,
-      logged_at: new Date().toISOString(),
+      logged_at: await loggedAtFor(supabase, input.sessionId),
     },
     { onConflict: "segment_id,member_id" }
   );
@@ -94,7 +127,8 @@ export async function savePartScore(input: PartScoreInput): Promise<ActionResult
  * Start-session -> log -> Finish flow has no coach in the loop, unlike
  * today's roster-only attendance marking. See the migration for why this
  * is safe (scoped to the caller's own booking, only booked -> attended,
- * only once the session has actually started).
+ * only once the session has actually started). Already marked attended by
+ * the coach is fine too (0074).
  */
 export async function finishWorkout(sessionId: string): Promise<ActionResult> {
   const { supabase } = await requireProfile();

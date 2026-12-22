@@ -6,17 +6,32 @@ import { BookingButton } from "./BookingButton";
 import { WaitlistPanel } from "./WaitlistPanel";
 import { GuestInvitePanel } from "./GuestInvitePanel";
 import { InviteResponsePanel } from "./InviteResponsePanel";
-import { BookingsTabs } from "./BookingsTabs";
-import { BOOKING_WINDOW_DAYS, LATE_CANCEL_MS, lastBookableDate, ukSessionStart } from "@/lib/booking-window";
+import { BookingsTabs, type BookingsTab } from "./BookingsTabs";
+import { WorkoutHistory, type HistoryItem } from "./WorkoutHistory";
+import {
+  BOOKING_WINDOW_DAYS,
+  LATE_CANCEL_MS,
+  addDaysToKey,
+  lastBookableDate,
+  ukSessionStart,
+  ukToday as getUkToday,
+} from "@/lib/booking-window";
 
-export default async function SessionsPage() {
+/** How far back the History tab goes. */
+const HISTORY_DAYS = 365;
+
+export default async function SessionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const { tab } = await searchParams;
+  const initialTab: BookingsTab = tab === "schedule" || tab === "history" ? tab : "mine";
   const { supabase, user, profile } = await requireProfile();
 
   const today = new Date().toISOString().slice(0, 10);
   // Last date worth loading: the booking window, plus a day (see the sessions query).
-  const loadUntilDate = new Date(`${lastBookableDate(today)}T00:00:00Z`);
-  loadUntilDate.setUTCDate(loadUntilDate.getUTCDate() + 1);
-  const loadUntil = loadUntilDate.toISOString().slice(0, 10);
+  const loadUntil = addDaysToKey(lastBookableDate(today), 1);
 
   const [
     { data: sessions },
@@ -27,12 +42,10 @@ export default async function SessionsPage() {
     { data: creditLedgerRows },
   ] = await Promise.all([
     // Only up to the end of the booking window. With recurring classes
-    // (up to 52 weeks ahead) "every future class" hit the 1000-row cap, and
-    // the .in("session_id", sessionIds) lookups below grew past the URL
-    // limit and failed silently: booked classes still said "Book" and My
-    // bookings was empty (tester report, fixed 2026-12-05). Nothing
-    // further out can hold a booking — book_session() refuses past the
-    // window (0059), and waitlists / guest invites only cover bookable
+    // (up to 52 weeks ahead) "every future class" hit the 1000-row cap
+    // and booked classes still said "Book" (tester report, fixed
+    // 2026-12-05). Nothing further out can hold a booking — book_session()
+    // refuses past the window (0074), and waitlists / guest invites only cover bookable
     // classes. The +1 day covers UTC-vs-UK dates around midnight; the
     // Schedule filter below trims to the exact UK window.
     supabase
@@ -85,11 +98,11 @@ export default async function SessionsPage() {
     d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
     return d.toISOString().slice(0, 10);
   };
-  const ukToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+  const ukToday = getUkToday();
   const usedByPeriod = new Map<string, number>();
   if (allowance) {
     // From the start of today's period to the end of the period the last
-    // bookable day falls in (the 7-day window can cross into next month).
+    // bookable day falls in (the 14-day window can cross into next month).
     const lastKey = lastBookableDate(ukToday);
     let from: string;
     let to: string;
@@ -137,6 +150,17 @@ export default async function SessionsPage() {
   const usedFor = (dateKey: string) => usedByPeriod.get(periodKeyOf(dateKey)) ?? 0;
   const usedNow = allowance ? usedFor(ukToday) : null;
 
+  // The member's own rows for the classes loaded above, matched by joining
+  // to the class's date rather than listing every class id: two weeks of
+  // classes makes a URL long enough to fail silently (see the sessions
+  // query). Same untyped-relation override as periodBookings.
+  type OnSession = { sessions: { session_date: string } };
+  type HistoryBooking = {
+    session_id: string;
+    status: string;
+    sessions: { session_date: string; start_time: string; template_id: string; coach_id: string; status: string };
+  };
+
   const [
     { data: myBookings },
     { data: spotsTaken },
@@ -144,28 +168,72 @@ export default async function SessionsPage() {
     { data: guestInvites },
     { data: guestPassesLeft },
     { data: myReadiness },
+    { data: pastBookings },
   ] = await Promise.all([
     supabase
       .from("bookings")
-      .select("id, session_id, status, invite_expires_at, invited_by")
+      .select("id, session_id, status, invite_expires_at, invited_by, sessions!inner(session_date)")
       .eq("member_id", user.id)
       .in("status", ["booked", "invited"])
-      .in("session_id", sessionIds),
+      .gte("sessions.session_date", today)
+      .lte("sessions.session_date", loadUntil)
+      .overrideTypes<
+        ({
+          id: string;
+          session_id: string;
+          status: string;
+          invite_expires_at: string | null;
+          invited_by: string | null;
+        } & OnSession)[],
+        { merge: false }
+      >(),
     supabase.rpc("session_spots_taken", { p_session_ids: sessionIds }),
     supabase
       .from("waitlist_entries")
-      .select("id, session_id, status, buddy_member_id, offer_expires_at")
+      .select("id, session_id, status, buddy_member_id, offer_expires_at, sessions!inner(session_date)")
       .eq("member_id", user.id)
-      .in("session_id", sessionIds)
-      .in("status", ["waiting", "offered"]),
+      .in("status", ["waiting", "offered"])
+      .gte("sessions.session_date", today)
+      .lte("sessions.session_date", loadUntil)
+      .overrideTypes<
+        ({
+          id: string;
+          session_id: string;
+          status: string;
+          buddy_member_id: string | null;
+          offer_expires_at: string | null;
+        } & OnSession)[],
+        { merge: false }
+      >(),
     supabase
       .from("guest_invites")
-      .select("id, session_id, guest_name, status")
+      .select("id, session_id, guest_name, status, sessions!inner(session_date)")
       .eq("invited_by", user.id)
       .in("status", ["invited", "confirmed"])
-      .in("session_id", sessionIds),
+      .gte("sessions.session_date", today)
+      .lte("sessions.session_date", loadUntil)
+      .overrideTypes<
+        ({ id: string; session_id: string; guest_name: string; status: string } & OnSession)[],
+        { merge: false }
+      >(),
     supabase.rpc("guest_passes_left"),
-    supabase.from("readiness_checkins").select("session_id").eq("member_id", user.id).in("session_id", sessionIds),
+    supabase
+      .from("readiness_checkins")
+      .select("session_id, sessions!inner(session_date)")
+      .eq("member_id", user.id)
+      .gte("sessions.session_date", today)
+      .lte("sessions.session_date", loadUntil)
+      .overrideTypes<({ session_id: string } & OnSession)[], { merge: false }>(),
+    // History: classes done in the last year. "booked" too — a class nobody
+    // marked still belongs here once it's started (filtered below).
+    supabase
+      .from("bookings")
+      .select("session_id, status, sessions!inner(session_date, start_time, template_id, coach_id, status)")
+      .eq("member_id", user.id)
+      .in("status", ["booked", "attended"])
+      .gte("sessions.session_date", addDaysToKey(ukToday, -HISTORY_DAYS))
+      .lte("sessions.session_date", ukToday)
+      .overrideTypes<HistoryBooking[], { merge: false }>(),
   ]);
 
   const receivedInvites = (myBookings ?? []).filter(
@@ -240,7 +308,7 @@ export default async function SessionsPage() {
   const part = (type: string) => nowLondon.find((p) => p.type === type)?.value ?? "";
   const londonDate = `${part("year")}-${part("month")}-${part("day")}`;
   const londonTime = `${part("hour")}:${part("minute")}`;
-  const hasStarted = (session: (typeof sessionRows)[number]) =>
+  const hasStarted = (session: { session_date: string; start_time: string }) =>
     session.session_date < londonDate ||
     (session.session_date === londonDate && session.start_time.slice(0, 5) <= londonTime);
 
@@ -255,6 +323,19 @@ export default async function SessionsPage() {
   }
 
   const todayKey = toLocalDateKey(new Date());
+
+  // Attended counts straight away: a coach can mark someone in just before
+  // the start, and it leaves My bookings the moment they do.
+  const historyItems: HistoryItem[] = (pastBookings ?? [])
+    .filter((b) => b.sessions.status !== "cancelled" && (b.status === "attended" || hasStarted(b.sessions)))
+    .map((b) => ({
+      sessionId: b.session_id,
+      sessionDate: b.sessions.session_date,
+      startTime: b.sessions.start_time,
+      className: templateById.get(b.sessions.template_id)?.name ?? "Session",
+      coachName: coachById.get(b.sessions.coach_id)?.full_name ?? "Coach TBC",
+    }))
+    .sort((a, b) => `${b.sessionDate}${b.startTime}`.localeCompare(`${a.sessionDate}${a.startTime}`));
 
   const myBookingsContent = (
     <div className="space-y-2">
@@ -404,7 +485,12 @@ export default async function SessionsPage() {
           </p>
         )}
 
-        <BookingsTabs myBookings={myBookingsContent} schedule={scheduleContent} />
+        <BookingsTabs
+          initialTab={initialTab}
+          myBookings={myBookingsContent}
+          schedule={scheduleContent}
+          history={<WorkoutHistory items={historyItems} />}
+        />
       </div>
     </main>
   );

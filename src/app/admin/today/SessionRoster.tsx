@@ -194,15 +194,18 @@ function ClassReadinessSummary({ roster }: { roster: RosterEntry[] }) {
  * `canMark` false = view-only (a coach looking at a class they aren't taking).
  * `children` (the Today page's workout) sits between the roster and the
  * notes, so the page reads in session order: who's coming → workout →
- * notes on who attended.
+ * notes on who attended. `showNotes` false = a class that hasn't happened
+ * yet, so there's nothing to write up.
  */
 export function SessionRoster({
   sessionId,
   canMark = true,
+  showNotes = true,
   children,
 }: {
   sessionId: string;
   canMark?: boolean;
+  showNotes?: boolean;
   children?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -367,6 +370,7 @@ export function SessionRoster({
 
       {children}
 
+      {showNotes && (
       <div className="border-t border-blueprint-line/60 px-4 py-3">
         <p className="text-xs font-mono uppercase tracking-wide text-blueprint-muted mb-2">After the session — notes</p>
         {attended.length === 0 ? (
@@ -409,6 +413,7 @@ export function SessionRoster({
           </ul>
         )}
       </div>
+      )}
     </>
   );
 }

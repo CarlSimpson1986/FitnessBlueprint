@@ -72,7 +72,7 @@ function programmeLabel(lengthDays: number) {
  * book_session() uses for the programme's last day (0030). Notes come
  * from "session_notes: read" (0047): Check-ins switch + health consent.
  */
-const NO_TODAY_ACCESS = "Guy has turned off Today for your account.";
+const NO_TODAY_ACCESS = "Guy has turned off Upcoming for your account.";
 
 export async function getSessionRoster(
   sessionId: string

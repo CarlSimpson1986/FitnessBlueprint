@@ -7,11 +7,7 @@ import { eventTooLong } from "@/lib/events";
 import { userFacingError } from "@/lib/user-facing-error";
 export type ActionResult = { error?: string };
 
-/**
- * event_interests has no delete/update policy (0002) — expressing interest
- * is one-way, matching challenge_participants' same append-only shape.
- * unique(event_id, member_id) makes a duplicate click harmless.
- */
+/** unique(event_id, member_id) makes a duplicate click harmless. */
 export async function expressInterest(eventId: string): Promise<ActionResult> {
   const { supabase, user } = await requireProfile();
 
@@ -23,6 +19,26 @@ export async function expressInterest(eventId: string): Promise<ActionResult> {
     return { error: userFacingError(error) };
   }
 
+  return {};
+}
+
+/**
+ * Takes the member off an event they'd joined. "event_interests: delete"
+ * (0074) limits it to their own row. RLS hides rows it won't delete rather
+ * than erroring, so check one actually went.
+ */
+export async function leaveEvent(eventId: string): Promise<ActionResult> {
+  const { supabase, user } = await requireProfile();
+
+  const { data, error } = await supabase
+    .from("event_interests")
+    .delete()
+    .eq("event_id", eventId)
+    .eq("member_id", user.id)
+    .select("id");
+
+  if (error) return { error: userFacingError(error) };
+  if (!data?.length) return { error: "Couldn't take you off this event. Refresh and try again." };
   return {};
 }
 

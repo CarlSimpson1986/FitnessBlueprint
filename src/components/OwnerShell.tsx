@@ -9,7 +9,7 @@ type NavLink = { href: string; label: string };
 
 // Each section is itself a page (its main one) with sub-pages beneath it.
 const NAV: (NavLink & { children: NavLink[] })[] = [
-  { href: "/admin", label: "Dashboard", children: [{ href: "/admin/today", label: "Today" }] },
+  { href: "/admin", label: "Dashboard", children: [{ href: "/admin/today", label: "Upcoming" }] },
   {
     href: "/admin/program-calendar",
     label: "Programming",

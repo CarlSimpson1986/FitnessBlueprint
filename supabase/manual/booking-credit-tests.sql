@@ -14,7 +14,7 @@
 -- a coach, test plans and sessions, then calls the real functions the app
 -- uses (book_session, cancel_booking, join_waitlist, accept_waitlist_offer
 -- — latest versions in 0050 / 0054 / 0055 / 0010), signed in as each
--- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" fail until that
+-- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" fail until that
 -- migration has been run.
 --
 -- Not covered (can't be, from one SQL session): two people booking the
@@ -208,8 +208,8 @@ begin
     format('select book_session(%L)', s_a), 'No active membership');
   v_lines := v_lines || pg_temp.expect_error('Past session: can''t book', m_unl,
     format('select book_session(%L)', s_past), 'already started');
-  v_lines := v_lines || pg_temp.expect_error('More than 7 days ahead: can''t book (0059)', m_unl,
-    format('select book_session(%L)', s_far), 'a week ahead');
+  v_lines := v_lines || pg_temp.expect_error('More than 14 days ahead: can''t book (0074)', m_unl,
+    format('select book_session(%L)', s_far), 'two weeks ahead');
   v_lines := v_lines || pg_temp.expect_error('Cancelled session: can''t book', m_unl,
     format('select book_session(%L)', s_cancelled), 'not open for booking');
   v_lines := v_lines || pg_temp.expect_error('Hyrox-only plan: can''t book GCP', m_hyrox,
@@ -465,6 +465,35 @@ begin
   end;
   v_lines := v_lines || pg_temp.expect_error('Expired waitlist offer: can''t accept', m_6wk,
     format('select accept_waitlist_offer(%L)', v_entry.id), 'no longer available');
+
+  -- --------------------------------------------------------------------------
+  -- Finishing a workout (0074): fine if the coach already marked you
+  -- attended; a no-show stands.
+  -- --------------------------------------------------------------------------
+  insert into bookings (session_id, member_id, status) values
+    (s_past, m_unl, 'attended'), (s_past, m_lc, 'booked'), (s_past, m_1x, 'no_show');
+  begin
+    perform pg_temp.sign_in_as(m_unl);
+    select * into v_bk from mark_self_attended(s_past);
+    v_lines := v_lines || case when v_bk.status = 'attended'
+      then 'PASS  Finish: works after the coach marked you attended (0074)'
+      else 'FAIL  Finish: works after the coach marked you attended (0074) — status ' || v_bk.status end;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Finish: works after the coach marked you attended (0074) — ' || sqlerrm);
+  end;
+  begin
+    perform pg_temp.sign_in_as(m_lc);
+    select * into v_bk from mark_self_attended(s_past);
+    v_lines := v_lines || case when v_bk.status = 'attended'
+      then 'PASS  Finish: marks a booked class attended'
+      else 'FAIL  Finish: marks a booked class attended — status ' || v_bk.status end;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Finish: marks a booked class attended — ' || sqlerrm);
+  end;
+  v_lines := v_lines || pg_temp.expect_error('Finish: can''t overwrite a no-show', m_1x,
+    format('select mark_self_attended(%L)', s_past), 'No active booking');
+  v_lines := v_lines || pg_temp.expect_error('Finish: refused with no booking', m_none,
+    format('select mark_self_attended(%L)', s_past), 'No active booking');
 
   -- --------------------------------------------------------------------------
   -- Report, then undo everything

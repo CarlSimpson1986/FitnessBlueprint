@@ -6,7 +6,25 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
-**2026-12-17 (Carl + Claude) — monthly allowance, 0073 NOT RUN YET:**
+**2026-12-22 (Carl + Claude) — live feedback, 0074 run 2026-12-22 (needs
+0073 first; Supabase project bfnakgqsztupgpzeomfb):**
+- "No active booking for this session" on Finish: happened whenever the
+  coach had already marked the member attended. Fixed in
+  mark_self_attended; a coach's no-show still stands.
+- Bookings > History: classes from the last year, by month. Opens the
+  workout with every part open to add / change / clear weights and scores
+  after class. Scores added on a later day are dated to the class. Home
+  also keeps today's class open once it's marked attended.
+- Events: "Leave event".
+- Bookings open 14 days ahead (was 7 since 0059). The Bookings page no
+  longer lists class ids in the URL (the cause of the December bug).
+- Coach "Today" is now "Upcoming": today in full, then the next 6 days
+  with X/Y booked, roster on tap, view-only. Coaches still see only their
+  own classes; Guy sees all. URL unchanged (/admin/today).
+- Checked: verify, unit tests, build, booking-credit-tests.sql 40/40 on a
+  local throwaway database. Not yet clicked through signed in.
+
+**2026-12-17 (Carl + Claude) — monthly allowance, 0073 run 2026-12-22:**
 - Guy wants monthly, not weekly, balances. Decided: 2 a week = 8 a
   calendar month, 1 a week = 4, 6 per month = a real 6 (was 2-a-week
   stand-in from 0072). Resets on the 1st (UK), no rollover, no weekly cap.

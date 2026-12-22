@@ -53,10 +53,10 @@ export default async function AdminPage() {
               className="block border-l-2 border-blueprint-line bg-blueprint-raised/40 rounded px-5 py-5 hover:border-blueprint-accent transition"
             >
               <p className="font-mono text-xs tracking-[0.15em] text-blueprint-accent uppercase mb-2">
-                Today
+                Upcoming
               </p>
               <p className="text-blueprint-muted text-sm leading-relaxed">
-                Mark attendance and see readiness for today&apos;s sessions.
+                See who&apos;s booked on this week, and mark today&apos;s attendance.
               </p>
             </Link>
           )}

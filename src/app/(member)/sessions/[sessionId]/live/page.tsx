@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
+import { isSessionOver, ukSessionStart, ukToday } from "@/lib/booking-window";
 import { type MetricType, type SegmentType, describeSet, toIntensityType, toScoreType } from "@/lib/workout-content";
 import { suggestNextWeight } from "@/lib/exercise-progression";
 import { LiveLogging, type LiveSegment } from "./LiveLogging";
@@ -26,13 +28,16 @@ export default async function LiveSessionPage({
 
   const { data: session } = await supabase
     .from("sessions")
-    .select("id, template_id, coach_id")
+    .select("id, template_id, coach_id, session_date, start_time, duration_minutes")
     .eq("id", sessionId)
     .maybeSingle();
 
   if (!session) {
     notFound();
   }
+
+  // Finished class (opened from History): every part open to add or fix.
+  const isOver = isSessionOver(session);
 
   // A plain member can't read another profile's row directly (RLS only
   // grants "read own"), so the coach's name has to come from the narrow
@@ -102,6 +107,12 @@ export default async function LiveSessionPage({
     .map((e) => e.id)
     .filter((id) => !currentExerciseIdSet.has(id));
 
+  // For a past class, "last time" means before that class, not since.
+  const historyBefore =
+    session.session_date < ukToday()
+      ? new Date(ukSessionStart(session.session_date, session.start_time)).toISOString()
+      : new Date().toISOString();
+
   const { data: historyLogs } = historicalIds.length
     ? await supabase
         .from("exercise_logs")
@@ -109,6 +120,7 @@ export default async function LiveSessionPage({
         .eq("member_id", user.id)
         .in("exercise_id", historicalIds)
         .not("weight_kg", "is", null)
+        .lt("logged_at", historyBefore)
         .order("logged_at", { ascending: false })
     : { data: [] };
 
@@ -178,8 +190,15 @@ export default async function LiveSessionPage({
           <p className="fb-eyebrow mb-1">{template?.name ?? "Session"}</p>
           <h1 className="text-2xl font-semibold text-blueprint-ink mb-4">No workout yet</h1>
           <p className="text-blueprint-muted text-sm">
-            Your coach hasn&apos;t built today&apos;s workout yet — check back closer to the session.
+            {isOver
+              ? "There's no workout saved for this class."
+              : "Your coach hasn't built today's workout yet — check back closer to the session."}
           </p>
+          {isOver && (
+            <Link href="/sessions?tab=history" className="inline-block text-xs text-blueprint-accent mt-4">
+              ← History
+            </Link>
+          )}
         </div>
       </main>
     );
@@ -191,6 +210,9 @@ export default async function LiveSessionPage({
       className={template?.name ?? "Session"}
       coachName={coachName ?? "your coach"}
       initialSegments={liveSegments}
+      isOver={isOver}
+      sessionDate={session.session_date}
+      needsFinish={booking.status === "booked"}
     />
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { expressInterest, postMemberEvent } from "./events-actions";
+import { expressInterest, leaveEvent, postMemberEvent } from "./events-actions";
 
 export type EventItem = {
   id: string;
@@ -45,35 +45,52 @@ function formatEventDate(dateStr: string | null) {
 function InterestButton({ event }: { event: EventItem }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [joined, setJoined] = useState(event.isInterested);
+  const [error, setError] = useState<string | null>(null);
+  const joined = event.isInterested;
 
   function handleClick() {
+    setError(null);
     startTransition(async () => {
-      const result = await expressInterest(event.id);
-      if (!result.error) {
-        setJoined(true);
-        startTransition(() => router.refresh());
+      const result = joined ? await leaveEvent(event.id) : await expressInterest(event.id);
+      if (result.error) {
+        setError(result.error);
+        return;
       }
+      startTransition(() => router.refresh());
     });
   }
 
   if (joined) {
     return (
-      <span className="text-xs font-medium text-blueprint-accent border border-blueprint-accent rounded-lg px-3 py-2">
-        You&apos;re in{event.interestCount > 0 ? ` · ${event.interestCount}` : ""}
-      </span>
+      <div className="flex flex-col items-end gap-2 shrink-0">
+        <span className="text-xs font-medium text-blueprint-accent whitespace-nowrap">
+          ✓ You&apos;re in{event.interestCount > 0 ? ` · ${event.interestCount}` : ""}
+        </span>
+        <button
+          type="button"
+          onClick={handleClick}
+          disabled={isPending}
+          className="text-xs font-medium text-red-400 border border-red-400/60 rounded-lg px-3 py-2 whitespace-nowrap hover:bg-red-400/10 disabled:opacity-50 transition"
+        >
+          {isPending ? "…" : "Leave event"}
+        </button>
+        {error && <p className="text-xs text-red-400 max-w-[10rem] text-right">{error}</p>}
+      </div>
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      disabled={isPending}
-      className="text-xs font-medium text-black bg-blueprint-accent rounded-lg px-3 py-2 hover:opacity-90 disabled:opacity-50 transition"
-    >
-      {isPending ? "…" : `I'm in${event.interestCount > 0 ? ` · ${event.interestCount}` : ""}`}
-    </button>
+    <div className="flex flex-col items-end gap-2 shrink-0">
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={isPending}
+        className="text-xs font-medium text-black bg-blueprint-accent rounded-lg px-3 py-2 whitespace-nowrap hover:opacity-90 disabled:opacity-50 transition"
+      >
+        {isPending ? "…" : `I'm in${event.interestCount > 0 ? ` · ${event.interestCount}` : ""}`}
+      </button>
+      {error && <p className="text-xs text-red-400 max-w-[10rem] text-right">{error}</p>}
+    </div>
   );
 }
 
