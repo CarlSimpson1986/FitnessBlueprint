@@ -3,8 +3,7 @@
 // passwords, and broken workouts being saved.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { escapeHtml } from "@/lib/html";
+import { decodeEntities, escapeHtml, htmlToText, stripTags } from "@/lib/html";
 import { isAuthorisedBearer } from "@/lib/cron-auth";
 import { userFacingError } from "@/lib/user-facing-error";
 import { newPasswordProblem } from "@/lib/pwned-password";
@@ -16,6 +15,29 @@ test("escapeHtml escapes every character that can break out of HTML", () => {
     escapeHtml(`<a href="x">Tom & Jerry's</a>`),
     "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;"
   );
+});
+
+test("stripTags leaves no tag behind, even a nested one", () => {
+  assert.equal(stripTags("<p>Hi <b>Sam</b></p>"), "Hi Sam");
+  assert.doesNotMatch(stripTags("<scr<b>ipt>x</scr</b>ipt>"), /<[^>]+>/);
+  assert.equal(stripTags("reps < 5"), "reps < 5");
+});
+
+test("decodeEntities decodes once only", () => {
+  assert.equal(decodeEntities("&amp;lt;b&amp;gt;"), "&lt;b&gt;");
+  assert.equal(decodeEntities("Tom &amp; Jo&#39;s &#x2265;5 &#128512; &unknown;"), "Tom & Jo's \u22655 \u{1F600} &unknown;");
+});
+
+test("htmlToText keeps links, lists and exactly what a member typed", () => {
+  const typed = "Tom & Jo <b> &lt;";
+  assert.equal(
+    htmlToText(`<p>Hi ${escapeHtml(typed)}</p><ul><li>One</li><li><a href="https://x.test/a">Two</a></li></ul>`),
+    `Hi ${typed}\n- One\n- Two (https://x.test/a)`
+  );
+});
+
+test("PubMed-style XML text comes out plain, keeping escaped < signs", () => {
+  assert.equal(decodeEntities(stripTags("Load &amp; <i>strength</i> (P&lt;0.05)")), "Load & strength (P<0.05)");
 });
 
 test("cron bearer check accepts only the exact header", () => {
@@ -63,7 +85,8 @@ test("new passwords: Supabase's character rules and match are checked before any
 
 test("the breach check sends only a 5-character hash prefix", async () => {
   const password = "Correct horse battery 1!";
-  const hash = createHash("sha1").update(password).digest("hex").toUpperCase();
+  // SHA-1 of the made-up password above, written out so the test checks the real hashing.
+  const hash = "2B6C20E18CC6933D65C9297732C8EFE246E54C77";
   const urls: string[] = [];
   globalThis.fetch = (async (url: string) => {
     urls.push(url);

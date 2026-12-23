@@ -1,5 +1,6 @@
 import "server-only";
 import { serverEnv } from "@/lib/env";
+import { htmlToText } from "@/lib/html";
 
 /**
  * Thin wrapper around Brevo's transactional email REST API — plain fetch,
@@ -13,25 +14,6 @@ import { serverEnv } from "@/lib/env";
  */
 export function isInternalAddress(email: string) {
   return email.toLowerCase().endsWith(".invalid");
-}
-
-/** Rough plain-text version of our simple email HTML: links kept as "text (url)". */
-function htmlToText(html: string) {
-  return html
-    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, "$2 ($1)")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<(br|\/p|\/li|\/h1|\/div|\/tr)[^>]*>/gi, "\n")
-    .replace(/<\/td>/gi, "  ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n\s*/g, "\n\n")
-    .trim();
 }
 
 /** A file sent with the email — e.g. a booking's .ics so it lands in their calendar. */

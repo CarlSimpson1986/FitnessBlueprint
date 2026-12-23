@@ -1,4 +1,5 @@
 import { serverEnv } from "@/lib/env";
+import { decodeEntities, stripTags } from "@/lib/html";
 
 /**
  * PubMed search via NCBI's E-utilities API. Free, no auth required,
@@ -131,17 +132,7 @@ const SEARCH_MULTIPLIER = 2;
 const MAX_CONCLUSION_CHARS = 700;
 
 function decodeXml(text: string) {
-  return text
-    .replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCharCode(parseInt(n, 16)))
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+  return decodeEntities(stripTags(text)).replace(/\s+/g, " ").trim();
 }
 
 /**
