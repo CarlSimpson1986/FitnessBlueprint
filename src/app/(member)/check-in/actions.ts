@@ -27,7 +27,9 @@ const isRating = (n: number) => Number.isInteger(n) && n >= 1 && n <= 5;
  * if given, also goes into body_metrics ("members log own body metrics",
  * 0017) so Progress charts pick it up.
  */
-export async function submitWeeklyCheckin(rawInput: WeeklyCheckinInput): Promise<ActionResult> {
+export async function submitWeeklyCheckin(
+  rawInput: WeeklyCheckinInput
+): Promise<ActionResult & { weightNotCharted?: boolean }> {
   const { supabase, user, profile } = await requireProfile();
 
   // Health consent and the body-measurements opt-out (0043) are enforced in
@@ -71,7 +73,15 @@ export async function submitWeeklyCheckin(rawInput: WeeklyCheckinInput): Promise
 
   if (input.weightKg !== null) {
     // RLS (0043) refuses this if they've opted out of body measurements.
-    await supabase.from("body_metrics").insert({ member_id: user.id, weight_kg: input.weightKg });
+    const { error: metricsError } = await supabase
+      .from("body_metrics")
+      .insert({ member_id: user.id, weight_kg: input.weightKg });
+    if (metricsError) {
+      // The check-in itself is saved, so this isn't an `error`: sending again
+      // would only say "already checked in". The form points them to Progress.
+      console.error("Check-in weight not copied to body_metrics:", metricsError.code, metricsError.message);
+      return { weightNotCharted: true };
+    }
   }
 
   return {};

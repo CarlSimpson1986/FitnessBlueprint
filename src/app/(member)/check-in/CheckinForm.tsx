@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RATING_LABELS } from "@/lib/weekly-checkin";
@@ -30,6 +31,7 @@ export function CheckinForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [weightNotCharted, setWeightNotCharted] = useState(false);
   const [weight, setWeight] = useState("");
   const [ratings, setRatings] = useState<Record<RatingKey, number | null>>({
     energy: null,
@@ -73,8 +75,26 @@ export function CheckinForm({
         setError(result.error);
         return;
       }
+      if (result.weightNotCharted) {
+        setWeightNotCharted(true);
+        return;
+      }
       router.refresh();
     });
+  }
+
+  if (weightNotCharted) {
+    return (
+      <div className="fb-card">
+        <p className="text-sm text-blueprint-ink mb-2">
+          Checked in — thanks, {firstName}. Your weight didn&apos;t make it onto your Progress chart though, so add it
+          there.
+        </p>
+        <Link href="/progress/log-metrics" className="text-xs text-blueprint-accent">
+          Add my weight →
+        </Link>
+      </div>
+    );
   }
 
   return (

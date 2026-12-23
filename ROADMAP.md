@@ -22,7 +22,7 @@ spec lives in the shared Google Doc; this is status, not spec.
   with X/Y booked, roster on tap, view-only. Coaches still see only their
   own classes; Guy sees all. URL unchanged (/admin/today).
 - Checked: verify, unit tests, build, booking-credit-tests.sql 40/40 on a
-  local throwaway database. Not yet clicked through signed in.
+  local throwaway database. Clicked through live by Carl 2026-12-23, all works.
 
 **2026-12-17 (Carl + Claude) — monthly allowance, 0073 run 2026-12-22:**
 - Guy wants monthly, not weekly, balances. Decided: 2 a week = 8 a
@@ -81,8 +81,11 @@ spec lives in the shared Google Doc; this is status, not spec.
   plan: leaked-password protection. Ignored on purpose: "callable security
   definer" advisor warnings (each function checks the caller), 30
   unindexed-FK info notes (tiny tables).
-- **Still open:** weekly check-in error (wording unknown; nothing in the
-  last 3 days of Vercel logs).
+- **Weekly check-in error: closed 2026-12-23** as most likely fixed
+  2026-10-13 ("82kg" / "82,5" / stale page); wording never known, code and
+  RLS re-read, no other cause found. Reopen only with the exact wording.
+  Same day: if the weight can't be copied to body_metrics the member is now
+  told and it's logged (it used to fail silently).
 
 ## Earlier pick-up notes (as of 2026-10-04)
 
