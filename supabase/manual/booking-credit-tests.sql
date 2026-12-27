@@ -14,7 +14,7 @@
 -- a coach, test plans and sessions, then calls the real functions the app
 -- uses (book_session, cancel_booking, join_waitlist, accept_waitlist_offer
 -- — latest versions in 0050 / 0054 / 0055 / 0010), signed in as each
--- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" fail until that
+-- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" / "(0075)" fail until that
 -- migration has been run.
 --
 -- Not covered (can't be, from one SQL session): two people booking the
@@ -494,6 +494,33 @@ begin
     format('select mark_self_attended(%L)', s_past), 'No active booking');
   v_lines := v_lines || pg_temp.expect_error('Finish: refused with no booking', m_none,
     format('select mark_self_attended(%L)', s_past), 'No active booking');
+
+  -- --------------------------------------------------------------------------
+  -- Programme extension (0075): the class refused earlier as after the end
+  -- of the 6-week programme can be booked once the member has extra days.
+  -- --------------------------------------------------------------------------
+  begin
+    update member_memberships set extension_days = 14 where member_id = m_6wk;
+    v_lines := v_lines || pg_temp.expect_error('Extended programme: waitlist sees the new end date (0075)', m_6wk,
+      format('select join_waitlist(%L)', s_6wk_late), 'has space');
+    perform pg_temp.sign_in_as(m_6wk);
+    select * into v_bk from book_session(s_6wk_late);
+    v_lines := v_lines || case when v_bk.status = 'booked'
+      then 'PASS  Extended programme: can book in the extra time (0075)'
+      else 'FAIL  Extended programme: can book in the extra time (0075) — status ' || v_bk.status end;
+    update bookings set status = 'invited', invited_by = m_unl, invite_expires_at = now() + interval '1 hour' where id = v_bk.id;
+    update member_memberships set extension_days = 0 where member_id = m_6wk;
+    v_lines := v_lines || pg_temp.expect_error('Extension removed: can''t accept an invite after the end (0075)', m_6wk,
+      format('select accept_booking_invite(%L)', v_bk.id), 'programme finishes');
+    update member_memberships set extension_days = 14 where member_id = m_6wk;
+    perform pg_temp.sign_in_as(m_6wk);
+    select * into v_bk from accept_booking_invite(v_bk.id);
+    v_lines := v_lines || case when v_bk.status = 'booked'
+      then 'PASS  Extended programme: can accept an invite in the extra time (0075)'
+      else 'FAIL  Extended programme: can accept an invite in the extra time (0075) — status ' || v_bk.status end;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Programme extension (0075) — ' || sqlerrm);
+  end;
 
   -- --------------------------------------------------------------------------
   -- Report, then undo everything

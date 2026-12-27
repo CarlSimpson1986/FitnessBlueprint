@@ -6,6 +6,16 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
+**2026-12-27 (Carl + Claude) — programme extensions, 0075 run 2026-12-27
+(Carl, in the SQL Editor):**
+- Guy can give one member more time on a 21-day or 6-week programme:
+  Programme conversions > Extend > +1 week, +2 weeks or any last day.
+  Can be changed or removed later. A finished programme is switched back
+  on. Refused if they're already on another plan or it was cancelled.
+- Weekly class limit carries on through the extra time. No payment is
+  taken and the member isn't emailed.
+- End-date rule now in one place for the app: src/lib/programme.ts.
+
 **2026-12-22 (Carl + Claude) — live feedback, 0074 run 2026-12-22 (needs
 0073 first; Supabase project bfnakgqsztupgpzeomfb):**
 - "No active booking for this session" on Finish: happened whenever the

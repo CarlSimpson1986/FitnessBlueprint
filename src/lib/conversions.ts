@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database.types";
+import { daysBetween, programmeLastDay, ukDateKey } from "@/lib/programme";
 
 type Supabase = SupabaseClient<Database>;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const IN_CHUNK = 100;
 /** How long after a programme ends an un-chatted non-converter stays on the Monday digest. */
 export const FOLLOW_UP_WINDOW_DAYS = 30;
@@ -27,25 +27,17 @@ export type ProgrammeRow = {
   email: string | null;
   phone: string | null;
   planName: string;
-  /** Inclusive UK date — same rule as book_session()'s cut-off (0030). */
+  /** Inclusive UK date, extension included — same rule as book_session()'s cut-off (0075). */
   lastDay: string;
+  /** Extra days the owner has given them (0075); 0 = none. */
+  extensionDays: number;
+  /** Running or finished. False if it was cancelled, e.g. replaced by another plan. */
+  canExtend: boolean;
   /** Positive once the programme is over, 0 on the last day, negative = days left. */
   daysSinceEnd: number;
   converted: boolean;
   followUp: FollowUp | null;
 };
-
-function ukDateKey(date: Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(date);
-}
-
-function addDays(dateKey: string, days: number) {
-  return new Date(new Date(`${dateKey}T00:00:00Z`).getTime() + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-function daysBetween(fromKey: string, toKey: string) {
-  return Math.round((new Date(`${toKey}T00:00:00Z`).getTime() - new Date(`${fromKey}T00:00:00Z`).getTime()) / DAY_MS);
-}
 
 async function inChunks<T>(
   ids: string[],
@@ -80,16 +72,25 @@ export async function computeProgrammeRows(supabase: Supabase, today = new Date(
 
   const { data: programmeMemberships } = await supabase
     .from("member_memberships")
-    .select("id, member_id, plan_id, started_at")
+    .select("id, member_id, plan_id, started_at, status, extension_days")
     .in("plan_id", [...planById.keys()]);
 
   // Latest programme per member — an earlier pass doesn't matter for
   // "have they converted since".
-  const latestByMember = new Map<string, { id: string; planId: string; startedAt: string }>();
+  const latestByMember = new Map<
+    string,
+    { id: string; planId: string; startedAt: string; status: string; extensionDays: number }
+  >();
   for (const m of programmeMemberships ?? []) {
     const existing = latestByMember.get(m.member_id);
     if (!existing || m.started_at > existing.startedAt) {
-      latestByMember.set(m.member_id, { id: m.id, planId: m.plan_id, startedAt: m.started_at });
+      latestByMember.set(m.member_id, {
+        id: m.id,
+        planId: m.plan_id,
+        startedAt: m.started_at,
+        status: m.status,
+        extensionDays: m.extension_days,
+      });
     }
   }
   const memberIds = [...latestByMember.keys()];
@@ -116,7 +117,7 @@ export async function computeProgrammeRows(supabase: Supabase, today = new Date(
     const member = memberById.get(memberId);
     if (!plan || !member) continue;
 
-    const lastDay = addDays(ukDateKey(new Date(programme.startedAt)), (plan.programme_length_days ?? 42) - 1);
+    const lastDay = programmeLastDay(programme.startedAt, plan.programme_length_days ?? 42, programme.extensionDays);
     const converted = allMemberships.some(
       (m) => m.member_id === memberId && m.plan_id !== programme.planId && m.started_at > programme.startedAt
     );
@@ -130,6 +131,8 @@ export async function computeProgrammeRows(supabase: Supabase, today = new Date(
       phone: member.phone,
       planName: plan.name,
       lastDay,
+      extensionDays: programme.extensionDays,
+      canExtend: programme.status === "active" || programme.status === "expired",
       daysSinceEnd: daysBetween(lastDay, todayKey),
       converted,
       followUp: f

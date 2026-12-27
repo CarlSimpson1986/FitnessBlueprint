@@ -1,6 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import { computeAtRisk } from "@/lib/at-risk";
 import { fetchTimeOff } from "@/lib/time-off";
+import { programmeLastDay } from "@/lib/programme";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -92,13 +93,13 @@ export async function fetchOwnerHighlights(supabase: Supabase) {
   const { data: programmes } = lengthByPlan.size
     ? await supabase
         .from("member_memberships")
-        .select("member_id, plan_id, started_at")
+        .select("member_id, plan_id, started_at, extension_days")
         .eq("status", "active")
         .in("plan_id", [...lengthByPlan.keys()])
     : { data: [] };
   const endingSoonRaw = (programmes ?? [])
     .map((m) => {
-      const lastDay = addDays(ukDateKey(new Date(m.started_at)), (lengthByPlan.get(m.plan_id) ?? 0) - 1);
+      const lastDay = programmeLastDay(m.started_at, lengthByPlan.get(m.plan_id) ?? 0, m.extension_days);
       const daysLeft = Math.round((new Date(`${lastDay}T00:00:00Z`).getTime() - new Date(`${todayKey}T00:00:00Z`).getTime()) / DAY_MS);
       return { memberId: m.member_id, daysLeft };
     })

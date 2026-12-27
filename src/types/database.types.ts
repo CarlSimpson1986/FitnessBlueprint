@@ -123,6 +123,7 @@ export type Database = {
           stripe_checkout_session_id: string | null
           stripe_customer_id: string | null
           gocardless_subscription_id: string | null
+          extension_days: number
           created_at: string
         }
         Insert: {
@@ -136,6 +137,7 @@ export type Database = {
           stripe_checkout_session_id?: string | null
           stripe_customer_id?: string | null
           gocardless_subscription_id?: string | null
+          extension_days?: number
           created_at?: string
         }
         Update: {
@@ -149,6 +151,7 @@ export type Database = {
           stripe_checkout_session_id?: string | null
           stripe_customer_id?: string | null
           gocardless_subscription_id?: string | null
+          extension_days?: number
           created_at?: string
         }
         Relationships: []

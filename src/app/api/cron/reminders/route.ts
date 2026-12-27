@@ -10,6 +10,7 @@ import { buildWeeklySummary } from "@/lib/coach-ted/weekly-summary";
 import { buildMondayDigest } from "@/lib/monday-digest";
 import { formatRatingAverages } from "@/lib/session-feedback";
 import { buildMonthlyReport, monthlyReportHtml, monthlyReportSubject, previousMonth } from "@/lib/monthly-progress";
+import { programmeLastDay } from "@/lib/programme";
 import { monthLabel, openCheckinMonth, programmeMemberIds } from "@/lib/monthly-checkin";
 
 // The monthly progress email starts with October 2026's (sent 1 Nov) so
@@ -107,20 +108,14 @@ export async function GET(request: Request) {
   const { data: programmeMemberships } = lengthByPlan.size
     ? await supabase
         .from("member_memberships")
-        .select("id, plan_id, started_at")
+        .select("id, plan_id, started_at, extension_days")
         .eq("status", "active")
         .in("plan_id", [...lengthByPlan.keys()])
     : { data: [] };
 
   const finishedIds = (programmeMemberships ?? [])
-    .filter((m) => {
-      const days = lengthByPlan.get(m.plan_id) ?? 0;
-      // UK date the programme started — same as book_session()'s check.
-      const startKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(m.started_at));
-      const lastDay = new Date(`${startKey}T00:00:00Z`);
-      lastDay.setUTCDate(lastDay.getUTCDate() + days - 1);
-      return todayKey > lastDay.toISOString().slice(0, 10);
-    })
+    // Same last day as book_session(), including any extension (0075).
+    .filter((m) => todayKey > programmeLastDay(m.started_at, lengthByPlan.get(m.plan_id) ?? 0, m.extension_days))
     .map((m) => m.id);
 
   if (finishedIds.length) {

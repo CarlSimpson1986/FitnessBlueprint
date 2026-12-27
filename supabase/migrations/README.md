@@ -32,6 +32,7 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0070_leaderboard.sql` | Daily leaderboard: `leaderboard_optins` (opt-in per class, only if booked/attended) + RLS; `day_leaderboard(date)` security-definer function returning first names and best scores / heaviest lifts for opted-in members only |
 | `0071_profile_email_guard.sql` | Security review 2026-12-05: trigger keeps a member's `profiles.email` equal to their login email (owner/service role exempt) — Stripe matched payments by it; `lookup_member_by_email` returns id only |
 | `0074_live_feedback.sql` | `mark_self_attended` accepts a class the coach already marked attended; members can delete their own `event_interests` (leave an event) and `exercise_logs` (clear a set); booking window 14 days. Needs 0073 first |
+| `0075_programme_extensions.sql` | `member_memberships.extension_days`: extra days the owner gives one member on a 21-day / 6-week programme, honoured by `book_session`, `accept_booking_invite` and `join_waitlist`. Needs 0074 first; run before deploying the app code |
 
 ## Adding a new migration
 

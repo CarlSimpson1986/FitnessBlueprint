@@ -15,6 +15,7 @@ export type ProgrammeTag = {
   label: string;
   /** Day of the programme this session falls on, 1-based. */
   day: number;
+  /** Including any extra days the owner has given them (0075). */
   lengthDays: number;
 };
 
@@ -69,7 +70,7 @@ function programmeLabel(lengthDays: number) {
  * to bypass here. Programme tags come from "coaches and owner read all
  * memberships" and "authenticated users read plans" (0002): any active
  * membership on a plan with programme_length_days set — the same test
- * book_session() uses for the programme's last day (0030). Notes come
+ * book_session() uses for the programme's last day (0075). Notes come
  * from "session_notes: read" (0047): Check-ins switch + health consent.
  */
 const NO_TODAY_ACCESS = "Guy has turned off Upcoming for your account.";
@@ -103,7 +104,7 @@ export async function getSessionRoster(
     await Promise.all([
       supabase.from("profiles").select("id, full_name, health_consent").in("id", idFilter),
       supabase.from("sessions").select("session_date, start_time").eq("id", sessionId).maybeSingle(),
-      supabase.from("member_memberships").select("member_id, plan_id, started_at").eq("status", "active").in("member_id", idFilter),
+      supabase.from("member_memberships").select("member_id, plan_id, started_at, extension_days").eq("status", "active").in("member_id", idFilter),
       supabase.from("membership_plans").select("id, programme_length_days").not("programme_length_days", "is", null),
     ]);
 
@@ -118,7 +119,7 @@ export async function getSessionRoster(
     if (!lengthDays || !session) continue;
     const startKey = ukDateKey(new Date(m.started_at));
     const day = Math.round((Date.parse(session.session_date) - Date.parse(startKey)) / DAY_MS) + 1;
-    programmeByMember.set(m.member_id, { label: programmeLabel(lengthDays), day, lengthDays });
+    programmeByMember.set(m.member_id, { label: programmeLabel(lengthDays), day, lengthDays: lengthDays + m.extension_days });
   }
 
   // This session's notes, plus recent ones for the "last time" line.

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { computeProgrammeRows, type ProgrammeRow } from "@/lib/conversions";
+import { ukDateKey } from "@/lib/programme";
+import { ExtendControl } from "./ExtendControl";
 import { FollowUpControl } from "./FollowUpControl";
 
 function plural(n: number, word: string) {
@@ -13,7 +15,9 @@ function contact(r: ProgrammeRow) {
 
 export default async function ConversionsPage() {
   const { supabase } = await requireOwner();
-  const rows = await computeProgrammeRows(supabase);
+  const now = new Date();
+  const today = ukDateKey(now);
+  const rows = await computeProgrammeRows(supabase, now);
 
   const notConverted = rows
     .filter((r) => !r.converted && r.daysSinceEnd > 0)
@@ -34,7 +38,8 @@ export default async function ConversionsPage() {
         <p className="text-blueprint-muted mb-10 text-sm leading-relaxed">
           Everyone on a fixed-length programme (6-week, 21-day) and whether they&apos;ve moved onto a plan since. Note
           the &ldquo;what next?&rdquo; chat on each one — anyone in their final week you haven&apos;t spoken to, or whose
-          follow-up date arrives, is on your Monday email. Private to you — coaches and members can&apos;t see this.
+          follow-up date arrives, is on your Monday email. Need to give someone more time? Tap Extend and pick any last
+          day; only their programme changes. Private to you — coaches and members can&apos;t see this.
         </p>
 
         <p className="fb-eyebrow mb-3">Still in progress ({inProgress.length})</p>
@@ -58,6 +63,16 @@ export default async function ConversionsPage() {
                     </span>
                   </div>
                   <p className="text-xs text-blueprint-muted mt-1">{contact(r)}</p>
+                  {r.canExtend && (
+                    <ExtendControl
+                      key={r.lastDay}
+                      membershipId={r.membershipId}
+                      name={r.name}
+                      lastDay={r.lastDay}
+                      extensionDays={r.extensionDays}
+                      today={today}
+                    />
+                  )}
                   <FollowUpControl membershipId={r.membershipId} memberId={r.memberId} followUp={r.followUp} />
                 </li>
               );
@@ -77,6 +92,16 @@ export default async function ConversionsPage() {
                   <span className="text-xs text-red-400 whitespace-nowrap">Ended {plural(r.daysSinceEnd, "day")} ago</span>
                 </div>
                 <p className="text-xs text-blueprint-muted mt-1">{contact(r)}</p>
+                {r.canExtend && (
+                  <ExtendControl
+                    key={r.lastDay}
+                    membershipId={r.membershipId}
+                    name={r.name}
+                    lastDay={r.lastDay}
+                    extensionDays={r.extensionDays}
+                    today={today}
+                  />
+                )}
                 <FollowUpControl membershipId={r.membershipId} memberId={r.memberId} followUp={r.followUp} />
               </li>
             ))}
