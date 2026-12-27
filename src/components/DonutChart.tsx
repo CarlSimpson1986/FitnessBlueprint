@@ -33,7 +33,7 @@ export function DonutChart({
   const [hovered, setHovered] = useState<number | null>(null);
   const total = segments.reduce((sum, s) => sum + s.value, 0);
 
-  const radius = 60;
+  const radius = 56; // + half the stroke must fit the 70 half-width, or the ring is clipped flat
   const strokeWidth = 26;
   const circumference = 2 * Math.PI * radius;
   const gap = segments.filter((s) => s.value > 0).length > 1 ? 3 : 0;
@@ -66,7 +66,7 @@ export function DonutChart({
                   strokeWidth={strokeWidth}
                   strokeDasharray={`${arc.dash} ${circumference - arc.dash}`}
                   strokeDashoffset={arc.offset}
-                  strokeLinecap="round"
+                  strokeLinecap="butt"
                   transform="rotate(-90 70 70)"
                   opacity={hovered === null || hovered === arc.i ? 1 : 0.35}
                   onMouseEnter={() => setHovered(arc.i)}

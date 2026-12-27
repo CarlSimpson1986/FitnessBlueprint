@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { computeProgrammeRows, type ProgrammeRow } from "@/lib/conversions";
 import { ukDateKey } from "@/lib/programme";
+import { ConversionSummary } from "./ConversionSummary";
 import { ExtendControl } from "./ExtendControl";
 import { FollowUpControl } from "./FollowUpControl";
 
@@ -41,6 +42,8 @@ export default async function ConversionsPage() {
           follow-up date arrives, is on your Monday email. Need to give someone more time? Tap Extend and pick any last
           day; only their programme changes. Private to you — coaches and members can&apos;t see this.
         </p>
+
+        <ConversionSummary rows={rows} />
 
         <p className="fb-eyebrow mb-3">Still in progress ({inProgress.length})</p>
         {inProgress.length === 0 ? (

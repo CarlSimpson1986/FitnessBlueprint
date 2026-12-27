@@ -15,6 +15,10 @@ spec lives in the shared Google Doc; this is status, not spec.
 - Weekly class limit carries on through the extra time. No payment is
   taken and the member isn't emailed.
 - End-date rule now in one place for the app: src/lib/programme.ts.
+- Programme conversions has a conversion-rate donut and a % per programme
+  (src/lib/conversion-stats.ts). Mid-programme people and .invalid accounts
+  aren't in the rate. Open question for Guy: any other plan counts as
+  converted, including a drop-in or session pack.
 
 **2026-12-22 (Carl + Claude) — live feedback, 0074 run 2026-12-22 (needs
 0073 first; Supabase project bfnakgqsztupgpzeomfb):**

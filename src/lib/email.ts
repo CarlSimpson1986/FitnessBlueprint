@@ -1,6 +1,7 @@
 import "server-only";
 import { serverEnv } from "@/lib/env";
 import { htmlToText } from "@/lib/html";
+import { isInternalAddress } from "@/lib/internal-address";
 
 /**
  * Thin wrapper around Brevo's transactional email REST API — plain fetch,
@@ -12,9 +13,7 @@ import { htmlToText } from "@/lib/html";
  * are unset — Carl needs to verify a sending domain in Brevo before this
  * can go live, and the cron route shouldn't crash while that's pending.
  */
-export function isInternalAddress(email: string) {
-  return email.toLowerCase().endsWith(".invalid");
-}
+export { isInternalAddress };
 
 /** A file sent with the email — e.g. a booking's .ics so it lands in their calendar. */
 export type EmailAttachment = { name: string; content: string };
