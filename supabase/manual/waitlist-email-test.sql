@@ -1,93 +1,63 @@
--- Waitlist email test (demo data only). Not a migration — run by hand in
--- the Supabase SQL editor. Copy from this file, not from the chat.
+-- ============================================================================
+-- Waitlist email test, part 1 of 2. Not a migration — paste the WHOLE file
+-- into a new query in the Supabase SQL editor and press Run.
 --
--- STEP 1: fill Test Coach's next class (from tomorrow) with the demo
--- clients, make it exactly full, and put Carl on its waitlist.
--- Run everything down to "STEP 2".
+-- Makes a one-place test class (Test Coach, tomorrow 21:37) with the place
+-- free and Carl's member login on its waitlist, then runs the same step a
+-- cancellation does. The app's own rules book Carl in (0078) and send the
+-- real "You're in" email. All or nothing: any problem is explained in the error
+-- and nothing is saved. No real class or other member is touched.
+--
+-- Afterwards: cancel it in the app, then run waitlist-email-cleanup.sql.
+-- ============================================================================
+do $do$
+declare
+  v_me uuid;
+  v_coach uuid;
+  v_session uuid;
+begin
+  select id into v_me from profiles where email = 'carlossimpson83@gmail.com' and role = 'member';
+  if v_me is null then
+    raise exception 'TEST SETUP: no member login found for Carl''s gmail address.';
+  end if;
+  select id into v_coach from profiles where email = 'test-coach@fitnessblueprints.invalid';
+  if v_coach is null then
+    raise exception 'TEST SETUP: Test Coach not found.';
+  end if;
+  if not exists (select 1 from vault.decrypted_secrets where name = 'cron_secret') then
+    raise exception 'TEST SETUP: cron_secret is missing from the vault, so no waitlist email can be sent.';
+  end if;
+  if exists (select 1 from sessions where coach_id = v_coach and start_time = '21:37' and status = 'scheduled'
+             and session_date > (now() at time zone 'Europe/London')::date) then
+    raise exception 'TEST SETUP: a test class is already there. Run waitlist-email-cleanup.sql first.';
+  end if;
 
-update bookings
-set status = 'booked', cancelled_at = null
-where status <> 'booked'
-  and member_id in (select id from profiles where email like 'demo-%@fitnessblueprints.invalid')
-  and session_id = (
-    select se.id from sessions se join profiles c on c.id = se.coach_id
-    where c.email = 'test-coach@fitnessblueprints.invalid' and se.status = 'scheduled'
-      and se.session_date > (now() at time zone 'Europe/London')::date
-    order by se.session_date, se.start_time limit 1
-  );
+  insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+  select id, v_coach, (now() at time zone 'Europe/London')::date + 1, '21:37', 60, 1
+  from session_templates where code = 'gcp'
+  returning id into v_session;
+  if v_session is null then
+    raise exception 'TEST SETUP: no class type with code gcp.';
+  end if;
 
-insert into bookings (session_id, member_id, status)
-select t.id, p.id, 'booked'
-from (
-  select se.id from sessions se join profiles c on c.id = se.coach_id
-  where c.email = 'test-coach@fitnessblueprints.invalid' and se.status = 'scheduled'
-    and se.session_date > (now() at time zone 'Europe/London')::date
-  order by se.session_date, se.start_time limit 1
-) t
-cross join profiles p
-where p.email like 'demo-%@fitnessblueprints.invalid'
-  and not exists (select 1 from bookings b where b.session_id = t.id and b.member_id = p.id);
+  insert into waitlist_entries (session_id, member_id, position, status) values (v_session, v_me, 1, 'waiting');
 
-update sessions s
-set capacity = (select count(*) from bookings b where b.session_id = s.id and b.status = 'booked')
-where s.id = (
-  select se.id from sessions se join profiles c on c.id = se.coach_id
-  where c.email = 'test-coach@fitnessblueprints.invalid' and se.status = 'scheduled'
-    and se.session_date > (now() at time zone 'Europe/London')::date
-  order by se.session_date, se.start_time limit 1
-);
+  -- What cancel_booking and the 5-minute timer both call.
+  perform promote_waitlist(v_session);
 
-delete from waitlist_entries
-where member_id = (select id from profiles where email = 'carlossimpson83@gmail.com')
-  and session_id = (
-    select se.id from sessions se join profiles c on c.id = se.coach_id
-    where c.email = 'test-coach@fitnessblueprints.invalid' and se.status = 'scheduled'
-      and se.session_date > (now() at time zone 'Europe/London')::date
-    order by se.session_date, se.start_time limit 1
-  );
+  if not exists (select 1 from bookings where session_id = v_session and member_id = v_me
+                 and status = 'booked' and from_waitlist) then
+    -- Skipped: book directly so the real reason (plan, credits...) shows as the error.
+    perform book_session_for(v_me, v_session, true);
+    raise exception 'TEST: the waitlist did not book Carl in, but booking directly works. Tell Claude.';
+  end if;
+end;
+$do$;
 
-insert into waitlist_entries (session_id, member_id, position, status)
-select t.id, me.id,
-       coalesce((select max(w.position) from waitlist_entries w where w.session_id = t.id), 0) + 1,
-       'waiting'
-from (
-  select se.id from sessions se join profiles c on c.id = se.coach_id
-  where c.email = 'test-coach@fitnessblueprints.invalid' and se.status = 'scheduled'
-    and se.session_date > (now() at time zone 'Europe/London')::date
-  order by se.session_date, se.start_time limit 1
-) t
-cross join (select id from profiles where email = 'carlossimpson83@gmail.com') me;
-
-select se.session_date, se.start_time, tm.name as class, se.capacity, we.status as your_waitlist
-from waitlist_entries we
-join sessions se on se.id = we.session_id
-join session_templates tm on tm.id = se.template_id
-where we.member_id = (select id from profiles where email = 'carlossimpson83@gmail.com')
-  and we.status = 'waiting';
-
-
--- STEP 2: free one place, which offers it to Carl and fires the email.
--- Run this part on its own after checking the app shows the waitlist.
-
-update bookings
-set status = 'cancelled', cancelled_at = now()
-where id = (
-  select b.id
-  from waitlist_entries we
-  join bookings b on b.session_id = we.session_id and b.status = 'booked'
-  join profiles d on d.id = b.member_id and d.email like 'demo-%@fitnessblueprints.invalid'
-  where we.member_id = (select id from profiles where email = 'carlossimpson83@gmail.com')
-    and we.status = 'waiting'
-  limit 1
-);
-
-select promote_waitlist(we.session_id)
-from waitlist_entries we
-where we.member_id = (select id from profiles where email = 'carlossimpson83@gmail.com')
-  and we.status = 'waiting';
-
-select we.status, we.offer_expires_at
-from waitlist_entries we
-where we.member_id = (select id from profiles where email = 'carlossimpson83@gmail.com')
-order by we.created_at desc
-limit 1;
+select p.full_name as booked_in, s.session_date, s.start_time, b.status, b.from_waitlist
+from bookings b
+join sessions s on s.id = b.session_id
+join profiles p on p.id = b.member_id
+join profiles c on c.id = s.coach_id
+where c.email = 'test-coach@fitnessblueprints.invalid' and s.start_time = '21:37'
+  and s.status = 'scheduled' and b.status = 'booked';

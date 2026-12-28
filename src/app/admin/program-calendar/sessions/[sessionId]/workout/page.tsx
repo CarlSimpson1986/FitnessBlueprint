@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoachArea } from "@/lib/coach-permissions";
+import { ukToday } from "@/lib/booking-window";
 import { formatSessionDate, formatSessionTime } from "@/lib/format";
 import { WorkoutBuilder, type SegmentDraft } from "./WorkoutBuilder";
 import { MemberWorkoutPreview } from "@/components/MemberWorkoutPreview";
@@ -89,6 +90,9 @@ export default async function SessionWorkoutPage({
     .neq("id", sessionId)
     .order("start_time");
 
+  // Attendance and notes are for the day itself or afterwards, as on Upcoming.
+  const dayReached = session.session_date <= ukToday();
+
   return (
     <main className="min-h-screen px-8 py-16">
       <div className="max-w-6xl mx-auto">
@@ -110,6 +114,11 @@ export default async function SessionWorkoutPage({
           </Link>
           . This becomes the Coming up card and live-logging screen members see.
         </p>
+
+        <div className="fb-card !p-0 mb-10 max-w-2xl">
+          <p className="fb-eyebrow px-4 pt-4 mb-3">Who&apos;s coming</p>
+          <SessionRoster sessionId={sessionId} canMark={dayReached} showNotes={dayReached} />
+        </div>
 
         <WorkoutBuilder
           sessionId={sessionId}
