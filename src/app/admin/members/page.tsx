@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
 import { fetchClassesByCoach } from "@/lib/time-off";
-import { AssignMembershipForm } from "./AssignMembershipForm";
 import { CreateMemberForm } from "./CreateMemberForm";
+import { MemberList, type MemberRow } from "./MemberList";
 import { ResetPasswordButton } from "./ResetPasswordButton";
 import { DeletePersonButton } from "./DeletePersonButton";
 import { ResetTwoFactorButton } from "./ResetTwoFactorButton";
@@ -47,6 +47,18 @@ export default async function OwnerMembersPage() {
   const teaches = (personId: string) =>
     (classTypes ?? []).filter((c) => classesByCoach.get(personId)?.has(c.id)).map((c) => c.name);
   const activeMembershipByMember = new Map((memberships ?? []).map((m) => [m.member_id, m]));
+
+  const memberRows: MemberRow[] = (members ?? []).map((member) => {
+    const membership = activeMembershipByMember.get(member.id);
+    const plan = membership ? planById.get(membership.plan_id) : null;
+    return {
+      id: member.id,
+      fullName: member.full_name,
+      email: member.email,
+      phone: member.phone,
+      planLabel: plan ? `Active: ${plan.name}` : "No active plan",
+    };
+  });
 
   return (
     <main className="min-h-screen px-6 py-16">
@@ -103,40 +115,7 @@ export default async function OwnerMembersPage() {
           ))}
         </ul>
 
-        <p className="fb-eyebrow mb-3">Members ({(members ?? []).length})</p>
-
-        {(members ?? []).length === 0 && (
-          <p className="text-blueprint-muted text-sm">
-            No members yet — they show up here once they buy a plan or you add them.
-          </p>
-        )}
-
-        <ul className="space-y-4">
-          {(members ?? []).map((member) => {
-            const activeMembership = activeMembershipByMember.get(member.id);
-            const activePlan = activeMembership ? planById.get(activeMembership.plan_id) : null;
-
-            return (
-              <li
-                key={member.id}
-                className="flex items-center justify-between gap-4 border-l-2 border-blueprint-line bg-blueprint-raised/40 rounded px-4 py-4"
-              >
-                <div>
-                  <p className="text-blueprint-ink font-medium">{member.full_name}</p>
-                  <p className="text-xs text-blueprint-muted mt-1">{member.email}</p>
-                  <p className="text-xs text-blueprint-muted mt-1">
-                    {activePlan ? `Active: ${activePlan.name}` : "No active plan"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ResetPasswordButton memberId={member.id} />
-                  <AssignMembershipForm memberId={member.id} plans={plans ?? []} />
-                  <DeletePersonButton personId={member.id} name={member.full_name} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <MemberList members={memberRows} plans={plans ?? []} />
       </div>
     </main>
   );
