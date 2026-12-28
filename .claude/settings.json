@@ -20,6 +20,17 @@
             "command": "bash .claude/hooks/pre-bash-guard.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/vuln-check.mjs\"",
+            "timeout": 60,
+            "statusMessage": "Checking for vulnerabilities..."
+          }
+        ]
       }
     ]
   }
