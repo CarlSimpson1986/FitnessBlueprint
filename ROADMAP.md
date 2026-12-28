@@ -16,24 +16,27 @@ email. 0079 run 2026-12-28 (Carl):**
   /api/webhooks/rating-reminders). Marked more than 1h45 after the end = no
   email; more than 2 hours = can't rate.
 - Checked: verify, unit tests, rules tested on a local throwaway database.
-  Not yet seen: a real reminder email.
+  Deployed (3c06695). Not yet seen: the rating screens in a browser, or a
+  real reminder email. To test: mark a member attended within an hour of
+  the class ending, don't rate; email due 30-40 minutes after the end.
 - Also live: member search on Members; "Who's coming" on the owner's
   calendar class page.
 
 **2026-12-28 (Carl + Claude) — waitlist books you in automatically, 0077 and
-0078 run 2026-12-28 (Carl). 0078 went in before the deploy, so anyone booked
-in between got no email until notify_waitlist_booked() is re-run for them:**
+0078 run 2026-12-28 (Carl). 0078 went in just before the deploy; checked,
+nobody was booked in between, so no emails were missed:**
 - Guy: the next person on the waitlist is booked in and emailed, right up
   to the start of the class, and can cancel. Replaces the 2-hour offer.
 - Carl: they can't be charged for a class they missed if they didn't see
   the email. So a waitlist booking (bookings.from_waitlist) gives the class
   back on a no-show or any cancel before the start. Attending is charged.
-  If nobody marks the no-show, it stays counted.
+  If nobody marks the no-show, it stays counted. The credit is taken when
+  the waitlist books them, not when the coach marks them attended.
 - Anyone who can't be booked (allowance used, no credits) is skipped and
   keeps their position. Buddy pairs go in together or not at all.
 - Class list shows "From waitlist · no-show not charged".
 - Checked: verify, unit tests, booking-credit-tests.sql 54/54 on a local
-  throwaway database. Not yet clicked through; email not yet sent for real.
+  throwaway database and on live. Waitlist email tested live (Carl).
 - Later: remove the old offer code (Accept/Decline in WaitlistPanel,
   accept_waitlist_offer, webhooks/waitlist-offer, 0051's trigger).
 
