@@ -7,7 +7,8 @@ spec lives in the shared Google Doc; this is status, not spec.
 ## Pick up here next session (as of 2026-12-05)
 
 **2026-12-28 (Carl + Claude) — cancelled places stuck behind the waitlist,
-0076 run 2026-12-28 (Carl; live tests 50/50). Page change not deployed yet:**
+0076 run 2026-12-28 (Carl; live tests 50/50, timer confirmed running). Page
+change deployed 2026-12-28 (c484ed0):**
 - Members said cancelling didn't free the place. It did, but a waitlist
   offer then held it: the count hid that ("9/10", Book -> "Session is
   full"), the person offered it had no Accept button, and a run-out offer
