@@ -36,6 +36,7 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0076_waitlist_held_places.sql` | A place held by a waitlist offer now counts in `session_spots_taken`, and `sweep_waitlists()` (pg_cron, every 5 minutes) releases offers after their 2 hours. `promote_waitlist` skips started classes and members already booked |
 | `0077_waitlist_auto_book_columns.sql` | `bookings.from_waitlist` + `waitlist_booked` email type. Run before deploying the app code |
 | `0078_waitlist_auto_book.sql` | The waitlist books the next person in automatically (was a 2-hour offer) and calls `/api/webhooks/waitlist-booked` to email them. Waitlist bookings aren't charged for a no-show or a cancel before the start. `book_session`'s rules now live in the internal `book_session_for()`. Run after 0077 **and** after the deploy |
+| `0079_rating_window.sql` | Rate-the-class: Skip (`session_feedback_skips`), closes 2 hours after the class ends (now enforced on insert, attended only), one reminder email 30 minutes after the end (pg_cron every 10 minutes -> `/api/webhooks/rating-reminders`) |
 
 ## Adding a new migration
 

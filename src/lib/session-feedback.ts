@@ -1,3 +1,19 @@
+import { ukSessionStart } from "@/lib/booking-window";
+
+/** Rating closes this long after the class ends (enforced by can_rate_session, 0079: change both together). */
+export const RATING_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+type SessionTimes = { session_date: string; start_time: string; duration_minutes: number };
+
+/** When rating closes, as epoch ms. */
+export function ratingClosesAt(s: SessionTimes): number {
+  return ukSessionStart(s.session_date, s.start_time) + s.duration_minutes * 60 * 1000 + RATING_WINDOW_MS;
+}
+
+export function isRatingOpen(s: SessionTimes, now: number = Date.now()): boolean {
+  return now < ratingClosesAt(s);
+}
+
 /**
  * The four rate-the-class questions (0035). One list drives both member
  * rating forms, the server-side validation, the owner's Feedback page and

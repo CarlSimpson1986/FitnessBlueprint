@@ -12,7 +12,8 @@ import { TedWalkaround } from "@/components/TedWalkaround";
 import { openCheckinWeek } from "@/lib/weekly-checkin";
 import { checkinCadence, openCheckinMonth } from "@/lib/monthly-checkin";
 
-const FEEDBACK_LOOKBACK_DAYS = 14;
+/** Far enough back for "done today" and a rating still open past midnight. */
+const FEEDBACK_LOOKBACK_DAYS = 2;
 
 export default async function HomePage() {
   const { supabase, user, profile } = await requireProfile();
@@ -94,6 +95,11 @@ export default async function HomePage() {
     startTime: session.start_time,
     templateName: feedbackTemplateById.get(session.template_id) ?? "Session",
   }));
+
+  // Attended, not rated or skipped, and ended under 2 hours ago (0079).
+  const { data: toRate } = await supabase.rpc("my_sessions_to_rate");
+  const toRateIds = new Set((toRate ?? []).map((r) => r.session_id));
+  const itemsToRate = feedbackItems.filter((item) => toRateIds.has(item.sessionId));
 
   // Once a class is marked attended it leaves "Coming up", so keep a way
   // back in for the rest of the day. Older ones are in Bookings > History.
@@ -383,14 +389,7 @@ export default async function HomePage() {
           </>
         )}
 
-        {feedbackItems.length > 0 && (
-          <>
-            <p className="fb-eyebrow mb-2 mt-6">Rate your last session</p>
-            <div className="mb-4">
-              <FeedbackList items={feedbackItems} />
-            </div>
-          </>
-        )}
+        <FeedbackList items={itemsToRate} />
 
         <p className="fb-eyebrow mb-2 mt-6">Events</p>
         <EventsList events={eventItems} />

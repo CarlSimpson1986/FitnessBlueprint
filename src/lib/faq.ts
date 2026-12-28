@@ -118,7 +118,7 @@ export const FAQ: FaqSection[] = [
       {
         question: "Why should I rate the class?",
         answer:
-          "It takes about ten seconds and only Guy sees your individual ratings. It's how he knows what's working.",
+          "It takes about ten seconds and only Guy sees your individual ratings. It's how he knows what's working. You can rate a class for 2 hours after it ends, or tap Skip. If you haven't done either, we'll send one reminder email.",
       },
       {
         question: "Can I change the daily habits on Progress?",

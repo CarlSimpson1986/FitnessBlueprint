@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
+import { isRatingOpen } from "@/lib/session-feedback";
 import { FinishScreen } from "./FinishScreen";
 
 export default async function FinishSessionPage({
@@ -12,7 +13,7 @@ export default async function FinishSessionPage({
 
   const { data: session } = await supabase
     .from("sessions")
-    .select("id, template_id, coach_id, duration_minutes")
+    .select("id, template_id, coach_id, session_date, start_time, duration_minutes")
     .eq("id", sessionId)
     .maybeSingle();
 
@@ -71,6 +72,7 @@ export default async function FinishSessionPage({
       coachName={coachName ?? "your coach"}
       totalKg={totalKg}
       horses={horses}
+      ratingOpen={isRatingOpen(session)}
     />
   );
 }

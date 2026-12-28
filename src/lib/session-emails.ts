@@ -65,6 +65,15 @@ export function sessionReminderHtml(name: string, s: SessionInfo, checkedIn: boo
   <p style="font-size:13px;line-height:1.5;color:#666">Can't make it? Please cancel in the app at least 3 hours before the class — later than that, it still counts as used.</p>`);
 }
 
+export function ratingReminderHtml(name: string, s: SessionInfo, closesAt: Date) {
+  const until = closesAt.toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
+  return shell(`
+  <h1 style="font-size:22px;margin:0 0 16px">How was it, ${firstName(name)}?</h1>
+  <p style="font-size:16px;line-height:1.5">Nice work at <strong>${escapeHtml(s.className)}</strong>${withCoach(s)} today. Rate your workout: four quick taps, about ten seconds.</p>
+  ${button(`${publicEnv.NEXT_PUBLIC_SITE_URL}/#rate`, "Rate my workout")}
+  <p style="font-size:13px;line-height:1.5;color:#666">Rating closes at ${escapeHtml(until)}. Only Guy sees your individual ratings.</p>`);
+}
+
 export function waitlistBookedHtml(name: string, s: SessionInfo) {
   return shell(`
   <h1 style="font-size:22px;margin:0 0 16px">You're in, ${firstName(name)}</h1>

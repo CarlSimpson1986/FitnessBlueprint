@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SessionRatingQuestions } from "@/components/SessionRatingQuestions";
-import { markSessionRated } from "@/lib/rated-sessions";
 import { EMPTY_RATINGS, allRated, type FeedbackRatings } from "@/lib/session-feedback";
-import { submitFeedback } from "../../../feedback-actions";
+import { skipFeedback, submitFeedback } from "../../../feedback-actions";
 
 
 export function FinishScreen({
@@ -15,6 +15,7 @@ export function FinishScreen({
   coachName,
   totalKg,
   horses,
+  ratingOpen,
 }: {
   sessionId: string;
   className: string;
@@ -22,7 +23,10 @@ export function FinishScreen({
   coachName: string;
   totalKg: number;
   horses: number;
+  /** False once it's 2 hours since the class ended (0079). */
+  ratingOpen: boolean;
 }) {
+  const router = useRouter();
   const [ratings, setRatings] = useState<FeedbackRatings>(EMPTY_RATINGS);
   const [comment, setComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,11 +48,22 @@ export function FinishScreen({
     if (result.error) {
       setError(result.error);
     } else {
-      markSessionRated(sessionId);
       setDone(true);
     }
 
     setIsSubmitting(false);
+  }
+
+  async function handleSkip() {
+    setError(null);
+    setIsSubmitting(true);
+    const result = await skipFeedback(sessionId);
+    if (result.error) {
+      setError(result.error);
+      setIsSubmitting(false);
+      return;
+    }
+    router.push("/");
   }
 
   return (
@@ -82,9 +97,9 @@ export function FinishScreen({
           <span className="text-xs text-blueprint-accent shrink-0">Open →</span>
         </Link>
 
-        {done ? (
+        {done || !ratingOpen ? (
           <div className="fb-card text-center">
-            <p className="text-blueprint-ink">Thanks — saved.</p>
+            <p className="text-blueprint-ink">{done ? "Thanks — saved." : "Your workout is saved."}</p>
             <Link href="/" className="fb-btn-primary inline-block mt-3">
               Back to Home
             </Link>
@@ -112,6 +127,14 @@ export function FinishScreen({
               className="fb-btn-primary w-full disabled:opacity-50"
             >
               {isSubmitting ? "…" : "Save and finish"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSkip}
+              disabled={isSubmitting}
+              className="block mx-auto mt-3 text-sm text-blueprint-muted hover:text-blueprint-ink px-3 py-1 disabled:opacity-50"
+            >
+              Skip
             </button>
             {error && <p className="text-xs text-red-400 mt-2 text-center">{error}</p>}
           </div>

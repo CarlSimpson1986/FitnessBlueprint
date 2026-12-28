@@ -423,6 +423,24 @@ export type Database = {
         }
         Relationships: []
       }
+      session_feedback_skips: {
+        Row: {
+          session_id: string
+          member_id: string
+          created_at: string
+        }
+        Insert: {
+          session_id: string
+          member_id: string
+          created_at?: string
+        }
+        Update: {
+          session_id?: string
+          member_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       session_feedback: {
         Row: {
           id: string
@@ -1584,6 +1602,19 @@ export type Database = {
         }
         Returns: string
       }
+      my_sessions_to_rate: {
+        Args: Record<string, never>
+        Returns: {
+          session_id: string
+        }[]
+      }
+      rating_reminders_due: {
+        Args: Record<string, never>
+        Returns: {
+          member_id: string
+          session_id: string
+        }[]
+      }
       session_spots_taken: {
         Args: {
           p_session_ids: string[]
@@ -1831,7 +1862,7 @@ export type Database = {
       exercise_metric_type: 'weight_kg' | 'weight_kg_and_reps' | 'reps_only' | 'time_seconds' | 'distance_m'
       goal_type: 'lose_weight' | 'build_muscle' | 'build_strength' | 'general_fitness' | 'event_prep'
       goal_status: 'active' | 'completed' | 'abandoned'
-      email_type: 'sunday_checkin_reminder' | 'goal_checkin_due' | 'coach_quiet_member_alert' | 'weekly_feedback_summary' | 'monthly_progress_report' | 'session_reminder' | 'waitlist_offer' | 'waitlist_booked' | 'monthly_checkin_reminder'
+      email_type: 'sunday_checkin_reminder' | 'goal_checkin_due' | 'coach_quiet_member_alert' | 'weekly_feedback_summary' | 'monthly_progress_report' | 'session_reminder' | 'waitlist_offer' | 'waitlist_booked' | 'rating_reminder' | 'monthly_checkin_reminder'
     }
     CompositeTypes: {
       [_ in never]: never

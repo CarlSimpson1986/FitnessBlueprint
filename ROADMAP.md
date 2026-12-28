@@ -6,6 +6,20 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
+**2026-12-28 (Carl + Claude) — class ratings: Skip, 2-hour cut-off, reminder
+email. 0079 run 2026-12-28 (Carl):**
+- Rating closes 2 hours after the class ends (database refuses it after
+  that, and from anyone not marked attended). Skip on Home and the finish
+  screen is remembered on every device (session_feedback_skips).
+- One "Rate your workout" email 30 minutes after the end, to people marked
+  attended who haven't rated or skipped (pg_cron every 10 minutes ->
+  /api/webhooks/rating-reminders). Marked more than 1h45 after the end = no
+  email; more than 2 hours = can't rate.
+- Checked: verify, unit tests, rules tested on a local throwaway database.
+  Not yet seen: a real reminder email.
+- Also live: member search on Members; "Who's coming" on the owner's
+  calendar class page.
+
 **2026-12-28 (Carl + Claude) — waitlist books you in automatically, 0077 and
 0078 run 2026-12-28 (Carl). 0078 went in before the deploy, so anyone booked
 in between got no email until notify_waitlist_booked() is re-run for them:**

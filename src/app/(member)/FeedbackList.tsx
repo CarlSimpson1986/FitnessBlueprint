@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SessionRatingQuestions } from "@/components/SessionRatingQuestions";
 import { formatSessionDate, formatSessionTime } from "@/lib/format";
-import { loadRatedSessions, markSessionRated } from "@/lib/rated-sessions";
 import { EMPTY_RATINGS, allRated, type FeedbackRatings } from "@/lib/session-feedback";
-import { submitFeedback } from "./feedback-actions";
+import { skipFeedback, submitFeedback } from "./feedback-actions";
 
 type FeedbackItem = {
   sessionId: string;
@@ -14,49 +13,28 @@ type FeedbackItem = {
   templateName: string;
 };
 
+/** Home's "Rate your last session". The server only sends classes still open to rate (my_sessions_to_rate, 0079). */
 export function FeedbackList({ items }: { items: FeedbackItem[] }) {
-  const [ratedIds, setRatedIds] = useState<Set<string> | null>(null);
+  const [doneIds, setDoneIds] = useState<string[]>([]);
+  const pending = items.filter((item) => !doneIds.includes(item.sessionId));
 
-  useEffect(() => {
-    // One-time client-only localStorage read (no SSR value exists to seed
-    // this with) — the resulting extra render is intentional, not the
-    // cascading-render pattern this rule otherwise guards against.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRatedIds(loadRatedSessions());
-  }, []);
-
-  function markRated(sessionId: string) {
-    markSessionRated(sessionId);
-    setRatedIds((prev) => {
-      const next = new Set(prev ?? []);
-      next.add(sessionId);
-      return next;
-    });
-  }
-
-  if (ratedIds === null) {
-    return null;
-  }
-
-  const pending = items.filter((item) => !ratedIds.has(item.sessionId));
-
-  if (pending.length === 0) {
-    return (
-      <p className="text-blueprint-muted text-sm">
-        Nothing to rate right now — check back after your next session.
-      </p>
-    );
-  }
+  if (pending.length === 0) return null;
 
   return (
-    <ul className="space-y-4">
-      {pending.map((item) => (
-        <FeedbackCard key={item.sessionId} item={item} onDone={() => markRated(item.sessionId)} />
-      ))}
-    </ul>
+    <section id="rate" className="scroll-mt-6">
+      <p className="fb-eyebrow mb-2 mt-6">Rate your last session</p>
+      <ul className="space-y-4 mb-4">
+        {pending.map((item) => (
+          <FeedbackCard
+            key={item.sessionId}
+            item={item}
+            onDone={() => setDoneIds((prev) => [...prev, item.sessionId])}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
-
 
 function FeedbackCard({ item, onDone }: { item: FeedbackItem; onDone: () => void }) {
   const [ratings, setRatings] = useState<FeedbackRatings>(EMPTY_RATINGS);
@@ -89,6 +67,19 @@ function FeedbackCard({ item, onDone }: { item: FeedbackItem; onDone: () => void
     setIsSubmitting(false);
   }
 
+  async function handleSkip() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const result = await skipFeedback(item.sessionId);
+      if (result.error) setError(result.error);
+      else onDone();
+    } catch {
+      setError("Something went wrong — please try again.");
+    }
+    setIsSubmitting(false);
+  }
+
   return (
     <li className="fb-card">
       <p className="text-blueprint-ink font-medium mb-3">
@@ -116,6 +107,14 @@ function FeedbackCard({ item, onDone }: { item: FeedbackItem; onDone: () => void
           className="fb-btn-primary disabled:opacity-50"
         >
           {isSubmitting ? "…" : "Submit"}
+        </button>
+        <button
+          type="button"
+          onClick={handleSkip}
+          disabled={isSubmitting}
+          className="text-sm text-blueprint-muted hover:text-blueprint-ink px-3 py-2 disabled:opacity-50"
+        >
+          Skip
         </button>
         {error && <p className="text-xs text-red-400">{error}</p>}
       </div>

@@ -9,7 +9,8 @@ export type SubmitFeedbackResult = { error?: string; alreadySubmitted?: boolean 
 /**
  * session_feedback has no select policy for members (see
  * supabase/migrations/0002_rls_policies.sql — deliberate, owner-only reads),
- * so there's no way to check for a prior submission before inserting.
+ * so prior submissions aren't checked here. "session_feedback: create"
+ * (0079) only accepts a class they attended that ended under 2 hours ago.
  * The unique(session_id, member_id) constraint is the actual guard; a
  * 23505 here just means they've already rated this session, which the
  * caller treats the same as success.
@@ -58,8 +59,28 @@ export async function submitFeedback(input: {
     if (error.code === "23505") {
       return { alreadySubmitted: true };
     }
+    if (error.code === "42501") {
+      return { error: "Rating for this class has closed (it's open for 2 hours after it ends)." };
+    }
     return { error: userFacingError(error) };
   }
 
+  return {};
+}
+
+/**
+ * "Skip": not asked again for this class, and no reminder email. RLS
+ * "session_feedback_skips: create" (0079): own row, a class they attended.
+ */
+export async function skipFeedback(sessionId: string): Promise<{ error?: string }> {
+  const { supabase, user } = await requireProfile();
+  const { error } = await supabase
+    .from("session_feedback_skips")
+    .insert({ session_id: sessionId, member_id: user.id });
+
+  // 23505 = already skipped. 42501 = already closed, so there's nothing left to skip.
+  if (error && error.code !== "23505" && error.code !== "42501") {
+    return { error: userFacingError(error) };
+  }
   return {};
 }
