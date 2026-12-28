@@ -25,6 +25,8 @@ export type RosterEntry = {
   memberName: string;
   programme: ProgrammeTag | null;
   status: "booked" | "cancelled" | "attended" | "no_show" | "excused" | "invited";
+  /** Booked in by the waitlist (0078): not charged for a no-show or for cancelling before the start. */
+  fromWaitlist: boolean;
   /** Cancelled inside the 3-hour window (credit kept) — the coach can excuse it to give the credit back (0056). */
   lateCancel: boolean;
   readiness: {
@@ -85,7 +87,7 @@ export async function getSessionRoster(
   const [{ data: bookings, error }, { data: checkins }] = await Promise.all([
     supabase
       .from("bookings")
-      .select("id, member_id, status, cancelled_at")
+      .select("id, member_id, status, cancelled_at, from_waitlist")
       .eq("session_id", sessionId)
       .order("booked_at"),
     supabase
@@ -170,11 +172,12 @@ export async function getSessionRoster(
       memberName: nameById.get(booking.member_id) ?? "Unknown member",
       programme: programmeByMember.get(booking.member_id) ?? null,
       status: booking.status,
+      fromWaitlist: booking.from_waitlist,
       lateCancel:
         booking.status === "cancelled" &&
         !!booking.cancelled_at &&
         !!sessionStart &&
-        Date.parse(booking.cancelled_at) >= sessionStart - LATE_CANCEL_MS,
+        Date.parse(booking.cancelled_at) >= sessionStart - (booking.from_waitlist ? 0 : LATE_CANCEL_MS),
       readiness: checkin
         ? {
             feeling: checkin.feeling as Feeling,

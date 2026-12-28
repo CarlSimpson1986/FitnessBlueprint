@@ -14,6 +14,7 @@ export function BookingButton({
   allowancePeriod = "week",
   startsAt,
   showBooked = false,
+  fromWaitlist = false,
 }: {
   sessionId: string;
   bookingId: string | null;
@@ -26,6 +27,8 @@ export function BookingButton({
   startsAt?: number;
   /** Show a "Booked" tick beside Cancel — for the Schedule list, where booked and unbooked classes sit together. */
   showBooked?: boolean;
+  /** Booked in by the waitlist (0078): free to cancel right up to the start. */
+  fromWaitlist?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -41,7 +44,8 @@ export function BookingButton({
 
   function handlePress() {
     if (bookingId) {
-      setConfirmingCancel({ late: startsAt !== undefined && Date.now() >= startsAt - LATE_CANCEL_MS });
+      const freeUntil = fromWaitlist ? 0 : LATE_CANCEL_MS;
+      setConfirmingCancel({ late: startsAt !== undefined && Date.now() >= startsAt - freeUntil });
       return;
     }
     handleClick();
@@ -119,13 +123,18 @@ export function BookingButton({
       {confirmingCancel && (
         <div className="max-w-[16rem] text-right space-y-1.5">
           <p className="text-xs text-blueprint-muted">
-            {isLateCancel ? (
+            {isLateCancel && fromWaitlist ? (
+              <>This class has already started, so cancelling now still counts as one of your classes.</>
+            ) : isLateCancel ? (
               <>
                 It&apos;s less than 3 hours to go, so this still counts as one of your classes this week (a
                 drop-in isn&apos;t refunded). If something came up, tell your coach: they can excuse it.
               </>
             ) : (
-              <>Cancel this booking? Your place goes to the next person.</>
+              <>
+                Cancel this booking? Your place goes to the next person.
+                {fromWaitlist && " You came off the waitlist, so it won't use up a class."}
+              </>
             )}
           </p>
           <div className="flex justify-end gap-3">

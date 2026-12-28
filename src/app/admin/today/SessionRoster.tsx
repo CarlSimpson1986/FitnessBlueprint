@@ -293,6 +293,11 @@ export function SessionRoster({
                 <span>
                   <span className="text-sm text-blueprint-ink">{entry.memberName}</span>
                   {entry.programme && <ProgrammeBadge programme={entry.programme} />}
+                  {entry.fromWaitlist && (
+                    <span className="ml-2 inline-block text-[10px] font-mono uppercase tracking-wide rounded px-1.5 py-0.5 border border-blueprint-line text-blueprint-muted">
+                      From waitlist · no-show not charged
+                    </span>
+                  )}
                   {entry.readiness && <ReadinessNote readiness={entry.readiness} />}
                 </span>
 
@@ -310,7 +315,7 @@ export function SessionRoster({
                       </button>
                     ))}
                   </div>
-                ) : (entry.lateCancel || entry.status === "no_show") && canMark ? (
+                ) : (entry.lateCancel || (entry.status === "no_show" && !entry.fromWaitlist)) && canMark ? (
                   <span className="flex items-center gap-2">
                     <span className="text-[10px] font-mono uppercase tracking-wide text-blueprint-muted">
                       {entry.lateCancel ? "Late cancel" : STATUS_LABEL[entry.status]}

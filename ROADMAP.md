@@ -6,6 +6,23 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
+**2026-12-28 (Carl + Claude) — waitlist books you in automatically, 0077 and
+0078 run 2026-12-28 (Carl). 0078 went in before the deploy, so anyone booked
+in between got no email until notify_waitlist_booked() is re-run for them:**
+- Guy: the next person on the waitlist is booked in and emailed, right up
+  to the start of the class, and can cancel. Replaces the 2-hour offer.
+- Carl: they can't be charged for a class they missed if they didn't see
+  the email. So a waitlist booking (bookings.from_waitlist) gives the class
+  back on a no-show or any cancel before the start. Attending is charged.
+  If nobody marks the no-show, it stays counted.
+- Anyone who can't be booked (allowance used, no credits) is skipped and
+  keeps their position. Buddy pairs go in together or not at all.
+- Class list shows "From waitlist · no-show not charged".
+- Checked: verify, unit tests, booking-credit-tests.sql 54/54 on a local
+  throwaway database. Not yet clicked through; email not yet sent for real.
+- Later: remove the old offer code (Accept/Decline in WaitlistPanel,
+  accept_waitlist_offer, webhooks/waitlist-offer, 0051's trigger).
+
 **2026-12-28 (Carl + Claude) — cancelled places stuck behind the waitlist,
 0076 run 2026-12-28 (Carl; live tests 50/50, timer confirmed running). Page
 change deployed 2026-12-28 (c484ed0):**

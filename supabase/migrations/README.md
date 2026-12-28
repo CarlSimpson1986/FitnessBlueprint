@@ -34,6 +34,8 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0074_live_feedback.sql` | `mark_self_attended` accepts a class the coach already marked attended; members can delete their own `event_interests` (leave an event) and `exercise_logs` (clear a set); booking window 14 days. Needs 0073 first |
 | `0075_programme_extensions.sql` | `member_memberships.extension_days`: extra days the owner gives one member on a 21-day / 6-week programme, honoured by `book_session`, `accept_booking_invite` and `join_waitlist`. Needs 0074 first; run before deploying the app code |
 | `0076_waitlist_held_places.sql` | A place held by a waitlist offer now counts in `session_spots_taken`, and `sweep_waitlists()` (pg_cron, every 5 minutes) releases offers after their 2 hours. `promote_waitlist` skips started classes and members already booked |
+| `0077_waitlist_auto_book_columns.sql` | `bookings.from_waitlist` + `waitlist_booked` email type. Run before deploying the app code |
+| `0078_waitlist_auto_book.sql` | The waitlist books the next person in automatically (was a 2-hour offer) and calls `/api/webhooks/waitlist-booked` to email them. Waitlist bookings aren't charged for a no-show or a cancel before the start. `book_session`'s rules now live in the internal `book_session_for()`. Run after 0077 **and** after the deploy |
 
 ## Adding a new migration
 

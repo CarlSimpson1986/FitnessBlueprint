@@ -296,6 +296,7 @@ export type Database = {
           credit_ledger_id: string | null
           invited_by: string | null
           invite_expires_at: string | null
+          from_waitlist: boolean
         }
         Insert: {
           id?: string
@@ -307,6 +308,7 @@ export type Database = {
           credit_ledger_id?: string | null
           invited_by?: string | null
           invite_expires_at?: string | null
+          from_waitlist?: boolean
         }
         Update: {
           id?: string
@@ -318,6 +320,7 @@ export type Database = {
           credit_ledger_id?: string | null
           invited_by?: string | null
           invite_expires_at?: string | null
+          from_waitlist?: boolean
         }
         Relationships: []
       }
@@ -1828,7 +1831,7 @@ export type Database = {
       exercise_metric_type: 'weight_kg' | 'weight_kg_and_reps' | 'reps_only' | 'time_seconds' | 'distance_m'
       goal_type: 'lose_weight' | 'build_muscle' | 'build_strength' | 'general_fitness' | 'event_prep'
       goal_status: 'active' | 'completed' | 'abandoned'
-      email_type: 'sunday_checkin_reminder' | 'goal_checkin_due' | 'coach_quiet_member_alert' | 'weekly_feedback_summary' | 'monthly_progress_report' | 'session_reminder' | 'waitlist_offer' | 'monthly_checkin_reminder'
+      email_type: 'sunday_checkin_reminder' | 'goal_checkin_due' | 'coach_quiet_member_alert' | 'weekly_feedback_summary' | 'monthly_progress_report' | 'session_reminder' | 'waitlist_offer' | 'waitlist_booked' | 'monthly_checkin_reminder'
     }
     CompositeTypes: {
       [_ in never]: never

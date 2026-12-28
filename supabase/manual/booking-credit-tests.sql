@@ -12,9 +12,9 @@
 --
 -- What it does: creates throwaway members (@fitnessblueprints.invalid),
 -- a coach, test plans and sessions, then calls the real functions the app
--- uses (book_session, cancel_booking, join_waitlist, accept_waitlist_offer
--- — latest versions in 0050 / 0054 / 0055 / 0010), signed in as each
--- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" / "(0075)" / "(0076)" fail until that
+-- uses (book_session, cancel_booking, join_waitlist, sweep_waitlists
+-- — latest versions in 0075 / 0078), signed in as each
+-- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" / "(0075)" / "(0076)" / "(0078)" fail until that
 -- migration has been run.
 --
 -- Not covered (can't be, from one SQL session): two people booking the
@@ -48,6 +48,7 @@ declare
   -- sessions
   s_a uuid; s_b uuid; s_c uuid; s_soon uuid; s_full uuid; s_full2 uuid;
   s_week1 uuid; s_week2 uuid; s_month1 uuid; s_month2 uuid; v_month_day date; s_past uuid; s_far uuid; s_cancelled uuid; s_6wk_late uuid;
+  s_w1 uuid; s_w2 uuid; s_w3 uuid; s_w4 uuid;
 
   v_bk bookings%rowtype;
   v_bk_a bookings%rowtype;
@@ -429,87 +430,141 @@ begin
     v_lines := v_lines || ('FAIL  Full class: join waitlist — ' || sqlerrm);
   end;
 
+  -- 0078: the next person is booked in automatically, not offered the place.
   begin
     perform pg_temp.sign_in_as(m_unl);
     perform cancel_booking(v_bk_full.id);
     select * into v_entry from waitlist_entries where session_id = s_full and member_id = m_6wk;
-    v_lines := v_lines || case when v_entry.status = 'offered' and v_entry.offer_expires_at > now()
-      then 'PASS  A cancellation offers the place to the waitlist (2-hour offer)'
-      else 'FAIL  Cancellation -> waitlist offer — entry status ' || coalesce(v_entry.status::text, 'missing') end;
+    select * into v_bk from bookings where session_id = s_full and member_id = m_6wk;
+    v_lines := v_lines || case when v_entry.status = 'accepted' and v_bk.status = 'booked' and v_bk.from_waitlist
+      then 'PASS  A cancellation books in the next person waiting (0078)'
+      else 'FAIL  Cancellation -> next person booked in (0078) — entry ' || coalesce(v_entry.status::text, 'missing')
+        || ', booking ' || coalesce(v_bk.status::text, 'missing') end;
   exception when others then
-    v_lines := v_lines || ('FAIL  Cancellation -> waitlist offer — ' || sqlerrm);
+    v_lines := v_lines || ('FAIL  Cancellation -> next person booked in (0078) — ' || sqlerrm);
   end;
 
-  -- 0076: the held place counts, so nobody else is shown a Book button.
   select spots_taken into v_bal from session_spots_taken(array[s_full]);
   v_lines := v_lines || case when v_bal = 1
-    then 'PASS  A place held by an offer counts as taken (0076)'
-    else 'FAIL  A place held by an offer counts as taken (0076) — count ' || v_bal end;
-  v_lines := v_lines || pg_temp.expect_error('A held place can''t be booked by someone else', m_unl,
+    then 'PASS  The class still counts as full (0076)'
+    else 'FAIL  The class still counts as full (0076) — count ' || v_bal end;
+  v_lines := v_lines || pg_temp.expect_error('The filled place can''t be booked by someone else', m_unl,
     format('select book_session(%L)', s_full), 'Session is full');
 
+  -- Not charged: a waitlist booking inside 3 hours, cancelled or no-show.
   begin
-    perform pg_temp.sign_in_as(m_6wk);
-    select * into v_bk from accept_waitlist_offer(v_entry.id);
-    v_lines := v_lines || case when v_bk.status = 'booked'
-      then 'PASS  Accepting the offer books the place'
-      else 'FAIL  Accept offer — booking status ' || v_bk.status end;
-  exception when others then
-    v_lines := v_lines || ('FAIL  Accept offer — ' || sqlerrm);
-  end;
+    insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+      values (v_gcp, v_coach, v_soon::date, v_soon::time, 60, 1) returning id into s_w1;
+    insert into credit_ledger (member_id, delta, reason) values (m_pack, 1, 'manual_adjustment');
+    v_bal_before := pg_temp.balance(m_pack);
 
-  -- An offer that has run out can't be accepted.
-  begin
     perform pg_temp.sign_in_as(m_unl);
-    select * into v_bk_full from book_session(s_full2);
-    perform pg_temp.sign_in_as(m_6wk);
-    select * into v_entry from join_waitlist(s_full2);
+    select * into v_bk_full from book_session(s_w1);
+    perform pg_temp.sign_in_as(m_pack);
+    perform join_waitlist(s_w1);
     perform pg_temp.sign_in_as(m_unl);
     perform cancel_booking(v_bk_full.id);
-    update waitlist_entries set offer_expires_at = now() - interval '1 minute'
-      where session_id = s_full2 and member_id = m_6wk;
+    select * into v_bk from bookings where session_id = s_w1 and member_id = m_pack;
+    v_lines := v_lines || case when v_bk.status = 'booked' and v_bk.from_waitlist
+        and pg_temp.balance(m_pack) = v_bal_before - 1
+      then 'PASS  Booked in 2 hours before the start, credit taken (0078)'
+      else 'FAIL  Booked in 2 hours before the start (0078) — ' || coalesce(v_bk.status::text, 'missing')
+        || ', balance ' || pg_temp.balance(m_pack) || ' from ' || v_bal_before end;
+
+    perform pg_temp.sign_in_as(m_pack);
+    perform cancel_booking(v_bk.id);
+    v_lines := v_lines || case when pg_temp.balance(m_pack) = v_bal_before
+      then 'PASS  Off the waitlist: late cancel gives the credit back (0078)'
+      else 'FAIL  Off the waitlist: late cancel (0078) — balance ' || pg_temp.balance(m_pack) end;
+
+    -- Booking it themselves afterwards = normal 3-hour rule again.
+    select * into v_bk from book_session(s_w1);
+    perform cancel_booking(v_bk.id);
+    v_lines := v_lines || case when not v_bk.from_waitlist and pg_temp.balance(m_pack) = v_bal_before - 1
+      then 'PASS  Rebooked themselves: late cancel is charged as normal (0078)'
+      else 'FAIL  Rebooked themselves: late cancel charged (0078) — balance ' || pg_temp.balance(m_pack) end;
+
+    -- No-show, then Excuse: exactly one credit back. Its own class, because
+    -- now() is frozen in here and refunds are matched to charges by time.
+    insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+      values (v_gcp, v_coach, v_soon::date, v_soon::time, 60, 1) returning id into s_w4;
+    insert into credit_ledger (member_id, delta, reason) values (m_pack, 1, 'manual_adjustment');
+    v_bal_before := pg_temp.balance(m_pack);
+    insert into waitlist_entries (session_id, member_id, position, status) values (s_w4, m_pack, 1, 'waiting');
+    perform sweep_waitlists();
+    select * into v_bk from bookings where session_id = s_w4 and member_id = m_pack;
+    update bookings set status = 'no_show' where id = v_bk.id and from_waitlist;
+    v_bal := pg_temp.balance(m_pack);
+    perform pg_temp.sign_in_as_staff(v_coach);
+    perform excuse_booking(v_bk.id);
+    v_lines := v_lines || case when v_bk.status = 'booked' and v_bal = v_bal_before and pg_temp.balance(m_pack) = v_bal_before
+      then 'PASS  Off the waitlist: no-show gives the credit back, once (0078)'
+      else 'FAIL  Off the waitlist: no-show (0078) — balance ' || v_bal || ' then ' || pg_temp.balance(m_pack)
+        || ', expected ' || v_bal_before end;
   exception when others then
-    v_lines := v_lines || ('FAIL  Expired offer setup — ' || sqlerrm);
+    v_lines := v_lines || ('FAIL  Waitlist bookings not charged (0078) — ' || sqlerrm);
   end;
-  v_lines := v_lines || pg_temp.expect_error('Expired waitlist offer: can''t accept', m_6wk,
-    format('select accept_waitlist_offer(%L)', v_entry.id), 'no longer available');
 
-  -- 0076: the timer moves a run-out offer on to the next person, then
-  -- frees the place when nobody is left waiting.
+  -- Allowance plans: same rule, counted in plan_classes_used.
   begin
-    perform pg_temp.sign_in_as(m_unl);
-    perform join_waitlist(s_full2);
-    perform sweep_waitlists();
-    select * into v_entry from waitlist_entries where session_id = s_full2 and member_id = m_unl;
-    v_lines := v_lines || case when v_entry.status = 'offered' and exists (
-        select 1 from waitlist_entries where session_id = s_full2 and member_id = m_6wk and status = 'expired')
-      then 'PASS  Run-out offer goes to the next person waiting (0076)'
-      else 'FAIL  Run-out offer goes to the next person (0076) — their status ' || v_entry.status end;
+    insert into bookings (session_id, member_id, status, from_waitlist, cancelled_at)
+      values (s_past, m_none, 'no_show', true, null) returning * into v_bk;
+    v_bal := plan_classes_used(m_none, v_today - 1, v_today - 1);
+    update bookings set from_waitlist = false where id = v_bk.id;
+    v_lines := v_lines || case when v_bal = 0 and plan_classes_used(m_none, v_today - 1, v_today - 1) = 1
+      then 'PASS  Allowance: waitlist no-show isn''t counted, a normal one is (0078)'
+      else 'FAIL  Allowance: waitlist no-show (0078) — counted ' || v_bal end;
+    delete from bookings where id = v_bk.id;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Allowance: waitlist no-show (0078) — ' || sqlerrm);
+  end;
 
-    update waitlist_entries set offer_expires_at = now() - interval '1 minute' where id = v_entry.id;
+  -- Someone who can't be booked is skipped but keeps their position; a pair
+  -- goes in together or not at all.
+  begin
+    insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+      values (v_gcp, v_coach, v_today + 2, '14:00', 60, 1) returning id into s_w2;
+    insert into waitlist_entries (session_id, member_id, position, status) values
+      (s_w2, m_none, 1, 'waiting'), (s_w2, m_unl, 2, 'waiting');
     perform sweep_waitlists();
-    select * into v_bk_full from book_session(s_full2);
-    v_lines := v_lines || case when v_bk_full.status = 'booked'
-      then 'PASS  Run-out offer with nobody waiting: place can be booked (0076)'
-      else 'FAIL  Run-out offer with nobody waiting (0076) — status ' || v_bk_full.status end;
+    v_lines := v_lines || case when
+        exists (select 1 from waitlist_entries where session_id = s_w2 and member_id = m_none and status = 'waiting')
+        and exists (select 1 from bookings where session_id = s_w2 and member_id = m_unl and status = 'booked')
+      then 'PASS  Can''t be booked: skipped, next person gets the place (0078)'
+      else 'FAIL  Can''t be booked: skipped, next person gets the place (0078)' end;
 
-    -- Someone already booked in isn't offered a second place.
-    update waitlist_entries set status = 'waiting' where id = v_entry.id;
-    update sessions set capacity = 2 where id = s_full2;
+    insert into sessions (template_id, coach_id, session_date, start_time, duration_minutes, capacity)
+      values (v_gcp, v_coach, v_today + 2, '15:00', 60, 2) returning id into s_w3;
+    insert into waitlist_entries (session_id, member_id, buddy_member_id, position, status) values
+      (s_w3, m_unl, m_none, 1, 'waiting'), (s_w3, m_none, m_unl, 2, 'waiting');
     perform sweep_waitlists();
-    select * into v_entry from waitlist_entries where id = v_entry.id;
-    v_lines := v_lines || case when v_entry.status = 'accepted'
-      then 'PASS  Already booked: not offered a second place (0076)'
-      else 'FAIL  Already booked: not offered a second place (0076) — status ' || v_entry.status end;
+    v_lines := v_lines || case when not exists (select 1 from bookings where session_id = s_w3)
+      then 'PASS  Buddy pair: neither booked if one can''t be (0078)'
+      else 'FAIL  Buddy pair: neither booked if one can''t be (0078)' end;
+    update waitlist_entries set buddy_member_id = m_6wk where session_id = s_w3 and member_id = m_unl;
+    update waitlist_entries set member_id = m_6wk where session_id = s_w3 and member_id = m_none;
+    perform sweep_waitlists();
+    v_lines := v_lines || case when (select count(*) from bookings where session_id = s_w3 and status = 'booked' and from_waitlist) = 2
+      then 'PASS  Buddy pair: both booked in together (0078)'
+      else 'FAIL  Buddy pair: both booked in together (0078)' end;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Skipping and buddy pairs (0078) — ' || sqlerrm);
+  end;
 
+  v_lines := v_lines || case when not has_function_privilege('authenticated', 'book_session_for(uuid, uuid, boolean)', 'execute')
+      and not has_function_privilege('anon', 'book_session_for(uuid, uuid, boolean)', 'execute')
+    then 'PASS  Members can''t book for someone else (0078)'
+    else 'FAIL  Members can call book_session_for (0078)' end;
+
+  begin
     insert into waitlist_entries (session_id, member_id, position, status) values (s_past, m_pack, 1, 'waiting');
     perform promote_waitlist(s_past);
     select * into v_entry from waitlist_entries where session_id = s_past and member_id = m_pack;
     v_lines := v_lines || case when v_entry.status = 'waiting'
-      then 'PASS  No offers once a class has started (0076)'
-      else 'FAIL  No offers once a class has started (0076) — status ' || v_entry.status end;
+      then 'PASS  Nobody is booked in once a class has started (0076)'
+      else 'FAIL  Nobody is booked in once a class has started (0076) — status ' || v_entry.status end;
   exception when others then
-    v_lines := v_lines || ('FAIL  Run-out offers (0076) — ' || sqlerrm);
+    v_lines := v_lines || ('FAIL  Class already started (0076) — ' || sqlerrm);
   end;
 
   -- --------------------------------------------------------------------------

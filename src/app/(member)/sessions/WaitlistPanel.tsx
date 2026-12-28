@@ -112,6 +112,9 @@ export function WaitlistPanel({
         <p className="text-xs text-blueprint-muted text-right">
           On the waitlist{entry.buddyName ? ` with ${entry.buddyName}` : ""}
         </p>
+        <p className="text-[10px] text-blueprint-muted text-right max-w-[12rem]">
+          If a place opens up we&apos;ll book you in and email you.
+        </p>
         <button
           type="button"
           onClick={handleLeave}

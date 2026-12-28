@@ -84,7 +84,8 @@ export default async function SessionsPage({
   // book_session() (0073): a calendar month (UK dates) for monthly plans,
   // a Mon-Sun week for weekly ones, and the same classes count — booked,
   // attended, no-show, or cancelled inside 3 hours of the start — so what
-  // a member sees here always matches what actually blocks them.
+  // a member sees here always matches what actually blocks them. Booked in
+  // by the waitlist: a no-show or a cancel before the start is free (0078).
   const allowance =
     activePlan?.sessions_per_month != null
       ? { cap: activePlan.sessions_per_month, period: "month" as const }
@@ -126,11 +127,12 @@ export default async function SessionsPage({
     type PeriodBooking = {
       status: string;
       cancelled_at: string | null;
+      from_waitlist: boolean;
       sessions: { session_date: string; start_time: string };
     };
     const { data: periodBookings } = await supabase
       .from("bookings")
-      .select("status, cancelled_at, sessions!inner(session_date, start_time)")
+      .select("status, cancelled_at, from_waitlist, sessions!inner(session_date, start_time)")
       .eq("member_id", user.id)
       .in("status", ["booked", "attended", "no_show", "cancelled"])
       .gte("sessions.session_date", from)
@@ -139,9 +141,10 @@ export default async function SessionsPage({
 
     for (const b of periodBookings ?? []) {
       const s = b.sessions;
+      if (b.status === "no_show" && b.from_waitlist) continue;
       if (b.status === "cancelled") {
         const start = ukSessionStart(s.session_date, s.start_time);
-        if (!b.cancelled_at || Date.parse(b.cancelled_at) < start - LATE_CANCEL_MS) continue;
+        if (!b.cancelled_at || Date.parse(b.cancelled_at) < start - (b.from_waitlist ? 0 : LATE_CANCEL_MS)) continue;
       }
       const key = periodKeyOf(s.session_date);
       usedByPeriod.set(key, (usedByPeriod.get(key) ?? 0) + 1);
@@ -172,7 +175,7 @@ export default async function SessionsPage({
   ] = await Promise.all([
     supabase
       .from("bookings")
-      .select("id, session_id, status, invite_expires_at, invited_by, sessions!inner(session_date)")
+      .select("id, session_id, status, invite_expires_at, invited_by, from_waitlist, sessions!inner(session_date)")
       .eq("member_id", user.id)
       .in("status", ["booked", "invited"])
       .gte("sessions.session_date", today)
@@ -184,6 +187,7 @@ export default async function SessionsPage({
           status: string;
           invite_expires_at: string | null;
           invited_by: string | null;
+          from_waitlist: boolean;
         } & OnSession)[],
         { merge: false }
       >(),
@@ -291,6 +295,7 @@ export default async function SessionsPage({
   const myBookingBySession = new Map(
     (myBookings ?? []).filter((b) => b.status === "booked").map((b) => [b.session_id, b.id])
   );
+  const fromWaitlistIds = new Set((myBookings ?? []).filter((b) => b.from_waitlist).map((b) => b.id));
   const spotsBySession = new Map(
     (spotsTaken ?? []).map((s) => [s.session_id, Number(s.spots_taken)])
   );
@@ -370,6 +375,12 @@ export default async function SessionsPage({
                   {formatSessionDate(session.session_date)} · {formatSessionTime(session.start_time)} ·{" "}
                   {coach ? coach.full_name : "Coach TBC"} · {taken}/{session.capacity} spots
                 </p>
+                {fromWaitlistIds.has(bookingId) && (
+                  <p className="text-xs text-blueprint-accent mb-3">
+                    A place opened up, so you were booked in from the waitlist. Can&apos;t make it? Cancel any time
+                    before the class starts and it won&apos;t use up a class.
+                  </p>
+                )}
                 {/* Check in first (how you're feeling), then start the session. */}
                 {/* Needs health consent (0043). */}
                 {profile.health_consent && (
@@ -382,7 +393,7 @@ export default async function SessionsPage({
                   >
                     Start session
                   </Link>
-                  <BookingButton sessionId={session.id} bookingId={bookingId} isFull={false} startsAt={ukSessionStart(session.session_date, session.start_time)} />
+                  <BookingButton sessionId={session.id} bookingId={bookingId} isFull={false} startsAt={ukSessionStart(session.session_date, session.start_time)} fromWaitlist={fromWaitlistIds.has(bookingId)} />
                 </div>
               </div>
             );
@@ -433,7 +444,7 @@ export default async function SessionsPage({
                       />
                     ) : bookingId ? (
                       <div className="flex flex-col items-end">
-                        <BookingButton sessionId={session.id} bookingId={bookingId} isFull={isFull} startsAt={ukSessionStart(session.session_date, session.start_time)} showBooked />
+                        <BookingButton sessionId={session.id} bookingId={bookingId} isFull={isFull} startsAt={ukSessionStart(session.session_date, session.start_time)} fromWaitlist={fromWaitlistIds.has(bookingId)} showBooked />
                         <GuestInvitePanel
                           sessionId={session.id}
                           invite={guestInvite}

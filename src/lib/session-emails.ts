@@ -9,8 +9,8 @@ import type { Database } from "@/types/database.types";
 
 /**
  * Emails about a member's own sessions: booking confirmation (sent from the
- * booking actions), the evening-before reminder (cron) and a waitlist
- * place opening up (database webhook, 0051).
+ * booking actions), the evening-before reminder (cron) and being booked in
+ * from the waitlist (database webhook, 0078; offers before that, 0051).
  */
 
 export type SessionInfo = {
@@ -63,6 +63,14 @@ export function sessionReminderHtml(name: string, s: SessionInfo, checkedIn: boo
   <p style="font-size:16px;line-height:1.5"><strong>${escapeHtml(s.className)}</strong>, ${when(s)}${withCoach(s)}.</p>
   ${checkin}
   <p style="font-size:13px;line-height:1.5;color:#666">Can't make it? Please cancel in the app at least 3 hours before the class — later than that, it still counts as used.</p>`);
+}
+
+export function waitlistBookedHtml(name: string, s: SessionInfo) {
+  return shell(`
+  <h1 style="font-size:22px;margin:0 0 16px">You're in, ${firstName(name)}</h1>
+  <p style="font-size:16px;line-height:1.5">A place opened up, so we've booked you in from the waitlist: <strong>${escapeHtml(s.className)}</strong>, ${when(s)}${withCoach(s)}.</p>
+  <p style="font-size:16px;line-height:1.5"><strong>Can't make it?</strong> Please cancel in the app so the next person can have your place. As you came off the waitlist, you can cancel any time before the class starts and it won't be used up.</p>
+  ${button(`${publicEnv.NEXT_PUBLIC_SITE_URL}/sessions`, "See or cancel my booking")}`);
 }
 
 export function waitlistOfferHtml(name: string, s: SessionInfo, expiresAt: Date) {

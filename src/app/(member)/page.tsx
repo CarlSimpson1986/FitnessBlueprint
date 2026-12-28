@@ -28,7 +28,7 @@ export default async function HomePage() {
 
   const { data: myBookingRows } = await supabase
     .from("bookings")
-    .select("id, session_id")
+    .select("id, session_id, from_waitlist")
     .eq("member_id", user.id)
     .eq("status", "booked");
 
@@ -53,6 +53,7 @@ export default async function HomePage() {
 
   const templateById = new Map((templates ?? []).map((t) => [t.id, t]));
   const bookingIdBySession = new Map((myBookingRows ?? []).map((b) => [b.session_id, b.id]));
+  const fromWaitlistSessions = new Set((myBookingRows ?? []).filter((b) => b.from_waitlist).map((b) => b.session_id));
   const firstName = profile.full_name.split(" ")[0];
 
   const feedbackLookbackStart = new Date();
@@ -332,7 +333,7 @@ export default async function HomePage() {
                   {formatSessionTime(nextSession.start_time)}
                 </p>
               </div>
-              <BookingButton sessionId={nextSession.id} bookingId={nextBookingId} isFull={false} startsAt={ukSessionStart(nextSession.session_date, nextSession.start_time)} />
+              <BookingButton sessionId={nextSession.id} bookingId={nextBookingId} isFull={false} startsAt={ukSessionStart(nextSession.session_date, nextSession.start_time)} fromWaitlist={fromWaitlistSessions.has(nextSession.id)} />
             </div>
             {healthOn && <ReadinessCheckin sessionId={nextSession.id} hasCheckedIn={!!existingCheckin} />}
             <Link
@@ -374,7 +375,7 @@ export default async function HomePage() {
                         {template?.name ?? "Session"}
                       </p>
                     </div>
-                    <BookingButton sessionId={session.id} bookingId={bookingId} isFull={false} startsAt={ukSessionStart(session.session_date, session.start_time)} />
+                    <BookingButton sessionId={session.id} bookingId={bookingId} isFull={false} startsAt={ukSessionStart(session.session_date, session.start_time)} fromWaitlist={fromWaitlistSessions.has(session.id)} />
                   </li>
                 );
               })}

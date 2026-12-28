@@ -58,7 +58,7 @@ export const FAQ: FaqSection[] = [
       {
         question: "How do I cancel, and do I lose anything?",
         answer:
-          "In My bookings, open Schedule and tap Cancel next to the class. Please cancel at least 3 hours before it starts so someone on the waitlist can have your place. A drop-in cancelled inside 3 hours isn't refunded, unless your coach excuses it, so tell them if something came up.",
+          "In My bookings, open Schedule and tap Cancel next to the class. Please cancel at least 3 hours before it starts so someone on the waitlist can have your place. A drop-in cancelled inside 3 hours isn't refunded, unless your coach excuses it, so tell them if something came up. If you were booked in from the waitlist, you can cancel any time before the class starts and it won't use up a class.",
       },
       {
         question: "Can I see the workout before I book?",
@@ -68,7 +68,7 @@ export const FAQ: FaqSection[] = [
       {
         question: "The class is full. What now?",
         answer:
-          "Tap Join waitlist. If a place opens up we'll email you and you'll have 2 hours to accept it in the app, otherwise it goes to the next person.",
+          "Tap Waitlist, then Join waitlist. If a place opens up, the next person is booked in automatically and emailed, right up to the start of the class. Can't make it? Cancel in the app before the class starts. If you came off the waitlist, cancelling before the start or missing the class won't use up one of your classes.",
       },
       {
         question: "How many classes can I book?",
