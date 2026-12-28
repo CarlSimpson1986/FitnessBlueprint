@@ -254,8 +254,12 @@ export default async function SessionsPage({
     : { data: [] };
 
   const buddyNameById = new Map((buddyProfiles ?? []).map((p) => [p.id, p.full_name]));
+  // An offer past its 2 hours can't be accepted, so it's left out; the
+  // database moves the place on within 5 minutes (0076).
   const waitlistEntryBySession = new Map(
-    (myWaitlistEntries ?? []).map((e) => [
+    (myWaitlistEntries ?? [])
+      .filter((e) => e.status !== "offered" || (e.offer_expires_at && new Date(e.offer_expires_at) > new Date()))
+      .map((e) => [
       e.session_id,
       {
         id: e.id,
@@ -409,6 +413,7 @@ export default async function SessionsPage({
                 const guestInvite = guestInviteBySession.get(session.id) ?? null;
                 const taken = spotsBySession.get(session.id) ?? 0;
                 const isFull = taken >= session.capacity;
+                const waitlistEntry = waitlistEntryBySession.get(session.id) ?? null;
 
                 return (
                   <li key={session.id} className="fb-card flex items-center justify-between gap-4">
@@ -436,11 +441,10 @@ export default async function SessionsPage({
                           isFull={isFull}
                         />
                       </div>
-                    ) : isFull ? (
-                      <WaitlistPanel
-                        sessionId={session.id}
-                        entry={waitlistEntryBySession.get(session.id) ?? null}
-                      />
+                    ) : // An offered place always gets Accept / Decline, whatever the
+                    // count says: Book would be refused by their own held place.
+                    isFull || waitlistEntry?.status === "offered" ? (
+                      <WaitlistPanel sessionId={session.id} entry={waitlistEntry} />
                     ) : (
                       <BookingButton
                         // Remounts when that week's / month's count changes, so a stale

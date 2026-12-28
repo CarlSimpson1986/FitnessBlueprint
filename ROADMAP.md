@@ -6,6 +6,17 @@ spec lives in the shared Google Doc; this is status, not spec.
 
 ## Pick up here next session (as of 2026-12-05)
 
+**2026-12-28 (Carl + Claude) — cancelled places stuck behind the waitlist,
+0076 run 2026-12-28 (Carl; live tests 50/50). Page change not deployed yet:**
+- Members said cancelling didn't free the place. It did, but a waitlist
+  offer then held it: the count hid that ("9/10", Book -> "Session is
+  full"), the person offered it had no Accept button, and a run-out offer
+  held the place until something else happened on that class.
+- Held places now count as booked, Accept always shows, and
+  sweep_waitlists() (pg_cron, every 5 minutes) moves run-out offers on.
+- Coaches' Upcoming count includes held places too, so it can be one more
+  than the roster while an offer is open.
+
 **2026-12-27 (Carl + Claude) — programme extensions, 0075 run 2026-12-27
 (Carl, in the SQL Editor):**
 - Guy can give one member more time on a 21-day or 6-week programme:

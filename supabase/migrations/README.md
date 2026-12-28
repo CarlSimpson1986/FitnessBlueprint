@@ -33,6 +33,7 @@ Run in order — the filenames are numbered deliberately, don't reorder.
 | `0071_profile_email_guard.sql` | Security review 2026-12-05: trigger keeps a member's `profiles.email` equal to their login email (owner/service role exempt) — Stripe matched payments by it; `lookup_member_by_email` returns id only |
 | `0074_live_feedback.sql` | `mark_self_attended` accepts a class the coach already marked attended; members can delete their own `event_interests` (leave an event) and `exercise_logs` (clear a set); booking window 14 days. Needs 0073 first |
 | `0075_programme_extensions.sql` | `member_memberships.extension_days`: extra days the owner gives one member on a 21-day / 6-week programme, honoured by `book_session`, `accept_booking_invite` and `join_waitlist`. Needs 0074 first; run before deploying the app code |
+| `0076_waitlist_held_places.sql` | A place held by a waitlist offer now counts in `session_spots_taken`, and `sweep_waitlists()` (pg_cron, every 5 minutes) releases offers after their 2 hours. `promote_waitlist` skips started classes and members already booked |
 
 ## Adding a new migration
 

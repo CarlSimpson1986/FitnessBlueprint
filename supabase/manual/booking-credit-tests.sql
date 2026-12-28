@@ -14,7 +14,7 @@
 -- a coach, test plans and sessions, then calls the real functions the app
 -- uses (book_session, cancel_booking, join_waitlist, accept_waitlist_offer
 -- — latest versions in 0050 / 0054 / 0055 / 0010), signed in as each
--- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" / "(0075)" fail until that
+-- member. Checks marked "(0055)" / "(0056)" / "(0059)" / "(0073)" / "(0074)" / "(0075)" / "(0076)" fail until that
 -- migration has been run.
 --
 -- Not covered (can't be, from one SQL session): two people booking the
@@ -440,6 +440,14 @@ begin
     v_lines := v_lines || ('FAIL  Cancellation -> waitlist offer — ' || sqlerrm);
   end;
 
+  -- 0076: the held place counts, so nobody else is shown a Book button.
+  select spots_taken into v_bal from session_spots_taken(array[s_full]);
+  v_lines := v_lines || case when v_bal = 1
+    then 'PASS  A place held by an offer counts as taken (0076)'
+    else 'FAIL  A place held by an offer counts as taken (0076) — count ' || v_bal end;
+  v_lines := v_lines || pg_temp.expect_error('A held place can''t be booked by someone else', m_unl,
+    format('select book_session(%L)', s_full), 'Session is full');
+
   begin
     perform pg_temp.sign_in_as(m_6wk);
     select * into v_bk from accept_waitlist_offer(v_entry.id);
@@ -465,6 +473,44 @@ begin
   end;
   v_lines := v_lines || pg_temp.expect_error('Expired waitlist offer: can''t accept', m_6wk,
     format('select accept_waitlist_offer(%L)', v_entry.id), 'no longer available');
+
+  -- 0076: the timer moves a run-out offer on to the next person, then
+  -- frees the place when nobody is left waiting.
+  begin
+    perform pg_temp.sign_in_as(m_unl);
+    perform join_waitlist(s_full2);
+    perform sweep_waitlists();
+    select * into v_entry from waitlist_entries where session_id = s_full2 and member_id = m_unl;
+    v_lines := v_lines || case when v_entry.status = 'offered' and exists (
+        select 1 from waitlist_entries where session_id = s_full2 and member_id = m_6wk and status = 'expired')
+      then 'PASS  Run-out offer goes to the next person waiting (0076)'
+      else 'FAIL  Run-out offer goes to the next person (0076) — their status ' || v_entry.status end;
+
+    update waitlist_entries set offer_expires_at = now() - interval '1 minute' where id = v_entry.id;
+    perform sweep_waitlists();
+    select * into v_bk_full from book_session(s_full2);
+    v_lines := v_lines || case when v_bk_full.status = 'booked'
+      then 'PASS  Run-out offer with nobody waiting: place can be booked (0076)'
+      else 'FAIL  Run-out offer with nobody waiting (0076) — status ' || v_bk_full.status end;
+
+    -- Someone already booked in isn't offered a second place.
+    update waitlist_entries set status = 'waiting' where id = v_entry.id;
+    update sessions set capacity = 2 where id = s_full2;
+    perform sweep_waitlists();
+    select * into v_entry from waitlist_entries where id = v_entry.id;
+    v_lines := v_lines || case when v_entry.status = 'accepted'
+      then 'PASS  Already booked: not offered a second place (0076)'
+      else 'FAIL  Already booked: not offered a second place (0076) — status ' || v_entry.status end;
+
+    insert into waitlist_entries (session_id, member_id, position, status) values (s_past, m_pack, 1, 'waiting');
+    perform promote_waitlist(s_past);
+    select * into v_entry from waitlist_entries where session_id = s_past and member_id = m_pack;
+    v_lines := v_lines || case when v_entry.status = 'waiting'
+      then 'PASS  No offers once a class has started (0076)'
+      else 'FAIL  No offers once a class has started (0076) — status ' || v_entry.status end;
+  exception when others then
+    v_lines := v_lines || ('FAIL  Run-out offers (0076) — ' || sqlerrm);
+  end;
 
   -- --------------------------------------------------------------------------
   -- Finishing a workout (0074): fine if the coach already marked you
